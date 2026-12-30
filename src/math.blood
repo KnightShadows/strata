@@ -117,6 +117,39 @@ pub fn renorm_unit_pair_scale(cx: f64, sy: f64) -> f64 {
     0.5 * (3.0 - r2)
 }
 
+// Accurate, zero-dependency IEEE f64 square root via power-of-4 range reduction into [0.25, 4.0)
+// followed by Newton-Raphson iterations. Converges to machine precision for tiny (1e-30) and huge inputs.
+pub fn sqrt_f64(x: f64) -> f64 {
+    if x <= 0.0 { return 0.0 }
+    let m: f64 = x
+    let scale: f64 = 1.0
+    while m < 0.25 {
+        m = m * 4.0
+        scale = scale * 0.5
+    }
+    while m >= 4.0 {
+        m = m * 0.25
+        scale = scale * 2.0
+    }
+    let g = 0.5 * (1.0 + m)
+    g = 0.5 * (g + m / g)
+    g = 0.5 * (g + m / g)
+    g = 0.5 * (g + m / g)
+    g = 0.5 * (g + m / g)
+    g = 0.5 * (g + m / g)
+    g = 0.5 * (g + m / g)
+    g * scale
+}
+
+test "sqrt_f64 converges accurately across extreme scales" {
+    assert abs_f64(sqrt_f64(0.0)) < 0.000000000001
+    assert abs_f64(sqrt_f64(1.0) - 1.0) < 0.000000000001
+    assert abs_f64(sqrt_f64(4.0) - 2.0) < 0.000000000001
+    assert abs_f64(sqrt_f64(0.000001) - 0.001) < 0.000000000001
+    assert abs_f64(sqrt_f64(0.000000000001) - 0.000001) < 0.00000000000001
+    assert abs_f64(sqrt_f64(1000000000000.0) - 1000000.0) < 0.000001
+}
+
 test "fast trig accuracy at cardinal angles" {
     assert abs_f64(fast_cos(0.0) - 1.0) < 0.0000000001
     assert abs_f64(fast_sin(0.0)) < 0.0000000001

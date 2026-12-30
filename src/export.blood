@@ -49,17 +49,9 @@ pub fn export_box_stl(sx: f64, sy: f64, sz: f64) -> str {
     b.to_str() ?? ""
 }
 
-// Fast sqrt approximation via Newton-Raphson (zero libm dependency) for smooth vertex normals.
+// Delegate to range-reduced strata.math.sqrt_f64 for accurate unit normals at any triangle scale.
 fn fast_sqrt(x: f64) -> f64 {
-    if x <= 0.0000000000000001 { return 0.0 }
-    let g = if x > 1.0 { x * 0.5 } else { 1.0 }
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g
+    strata.math.sqrt_f64(x)
 }
 
 // Companion PBR Wavefront material library for realistic glazed/metallic shading.
@@ -194,9 +186,9 @@ fn push_tri_stl_auto(mut b: std.bytes.Bytes, a: strata.math.Vec3, p1: strata.mat
     let e2 = strata.math.vec3_sub(p2, a)
     let n = strata.math.vec3_cross(e1, e2)
     let len = fast_sqrt(strata.math.vec3_dot(n, n))
-    let nx = if len > 0.0000000001 { n.x / len } else { 0.0 }
-    let ny = if len > 0.0000000001 { n.y / len } else { 0.0 }
-    let nz = if len > 0.0000000001 { n.z / len } else { 1.0 }
+    let nx = if len > 0.0 { n.x / len } else { 0.0 }
+    let ny = if len > 0.0 { n.y / len } else { 0.0 }
+    let nz = if len > 0.0 { n.z / len } else { 1.0 }
     push_tri_stl(mut b, nx, ny, nz, a, p1, p2)
 }
 

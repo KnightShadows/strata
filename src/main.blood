@@ -1,7 +1,7 @@
 // Unified strata CLI entrypoint (pure Blood).
 namespace strata
 
-pub const VERSION: str = "0.1.2"
+pub const VERSION: str = "0.1.3"
 pub const MIN_SEGS: u64 = 8u64
 pub const MAX_SEGS: u64 = 512u64
 
@@ -30,7 +30,7 @@ fn parse_segs_strict(s: str) -> u64 fails { ArgError } {
 }
 
 fn help_text() -> str {
-    "strata $VERSION — pure Blood procedural 3D shape generator & software renderer\n\nCommands (stdin):\n  cup [segs]         Emit smooth watertight cup OBJ ($MIN_SEGS..=$MAX_SEGS, default 48)\n  vase [segs]        Emit smooth watertight vase OBJ (default 64)\n  pawn [segs]        Emit smooth watertight chess pawn OBJ (default 48)\n  bowl [segs]        Emit smooth watertight ceramic bowl OBJ (default 64)\n  cup_stl [segs]     Emit watertight cup ASCII STL (default 48)\n  vase_stl [segs]    Emit watertight vase ASCII STL (default 64)\n  pawn_stl [segs]    Emit watertight pawn ASCII STL (default 48)\n  bowl_stl [segs]    Emit watertight bowl ASCII STL (default 64)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  mtl                Emit PBR material library (strata.mtl)\n  render_cup [segs]  Render 384x384 PNG to stdout (default 72)\n  render_vase [segs] Render 384x384 PNG to stdout (default 72)\n  render_pawn [segs] Render 384x384 PNG to stdout (default 72)\n  render_bowl [segs] Render 384x384 PNG to stdout (default 72)\n  version            Print version\n  help               Print this help\n"
+    "strata $VERSION — pure Blood procedural 3D shape generator & software renderer\n\nCommands (stdin):\n  cup [segs]         Emit smooth watertight cup OBJ ($MIN_SEGS..=$MAX_SEGS, default 48)\n  vase [segs]        Emit smooth watertight vase OBJ (default 64)\n  pawn [segs]        Emit smooth watertight chess pawn OBJ (default 48)\n  bowl [segs]        Emit smooth watertight ceramic bowl OBJ (default 64)\n  cup_stl [segs]     Emit watertight cup ASCII STL (default 48)\n  vase_stl [segs]    Emit watertight vase ASCII STL (default 64)\n  pawn_stl [segs]    Emit watertight pawn ASCII STL (default 48)\n  bowl_stl [segs]    Emit watertight bowl ASCII STL (default 64)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  mtl                Emit PBR material library (strata.mtl)\n  village            Emit 3D village diorama OBJ (multi-material)\n  village_mtl        Emit village PBR material library (village.mtl)\n  render_cup [segs]  Render 384x384 PNG to stdout (default 72)\n  render_vase [segs] Render 384x384 PNG to stdout (default 72)\n  render_pawn [segs] Render 384x384 PNG to stdout (default 72)\n  render_bowl [segs] Render 384x384 PNG to stdout (default 72)\n  render_village     Render 800x600 village diorama PNG to stdout\n  version            Print version\n  help               Print this help\n"
 }
 
 fn ok_res(s: str) -> CmdResult { CmdResult { ok: true, output: s.clone() } }
@@ -178,7 +178,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
 
 test "dispatch handles models, STL, strict errors, and version" {
     assert dispatch_result("version").ok
-    assert dispatch("version").contains("0.1.2")
+    assert dispatch("version").contains("0.1.3")
     assert dispatch("cup 24").contains("o strata_cup")
     assert dispatch("cup_stl 16").starts_with("solid strata_cup\n")
     assert dispatch("vase 32").contains("o strata_vase")

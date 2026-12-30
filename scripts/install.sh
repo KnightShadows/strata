@@ -7,11 +7,12 @@ REPO="KnightShadows/strata"
 INSTALL_DIR="${STRATA_INSTALL_DIR:-$HOME/.local/bin}"
 
 OS="$(uname -s)"
-case "$OS" in
-  Linux)  ASSET="strata-linux-x86_64.tar.gz" ;;
-  Darwin) ASSET="strata-macos-arm64.tar.gz" ;;
+ARCH="$(uname -m)"
+case "$OS/$ARCH" in
+  Linux/x86_64|Linux/amd64)   ASSET="strata-linux-x86_64.tar.gz" ;;
+  Darwin/arm64|Darwin/aarch64) ASSET="strata-macos-arm64.tar.gz" ;;
   *)
-    echo "error: unsupported OS '$OS' (supported: Linux, macOS)" >&2
+    echo "error: unsupported platform '$OS/$ARCH' (supported: Linux/x86_64, Darwin/arm64)" >&2
     exit 1
     ;;
 esac
@@ -30,23 +31,28 @@ BASE_URL="https://github.com/$REPO/releases/download/$TAG"
 echo "Downloading $ASSET ($TAG) ..."
 curl -fsSL "$BASE_URL/$ASSET" -o "$TMP_DIR/$ASSET"
 
-if curl -fsSL "$BASE_URL/SHA256SUMS.txt" -o "$TMP_DIR/SHA256SUMS.txt" 2>/dev/null; then
-  EXPECTED="$(grep " $ASSET\$" "$TMP_DIR/SHA256SUMS.txt" | awk '{print $1}' | head -n 1 || true)"
-  if [ -n "$EXPECTED" ]; then
-    if command -v sha256sum >/dev/null 2>&1; then
-      ACTUAL="$(sha256sum "$TMP_DIR/$ASSET" | awk '{print $1}')"
-    elif command -v shasum >/dev/null 2>&1; then
-      ACTUAL="$(shasum -a 256 "$TMP_DIR/$ASSET" | awk '{print $1}')"
-    else
-      ACTUAL=""
-    fi
-    if [ -n "$ACTUAL" ] && [ "$EXPECTED" != "$ACTUAL" ]; then
-      echo "error: SHA-256 mismatch for $ASSET (expected $EXPECTED, got $ACTUAL)" >&2
-      exit 1
-    fi
-    [ -n "$ACTUAL" ] && echo "Verified SHA-256: $ACTUAL"
-  fi
+echo "Downloading SHA256SUMS.txt ..."
+curl -fsSL "$BASE_URL/SHA256SUMS.txt" -o "$TMP_DIR/SHA256SUMS.txt"
+EXPECTED="$(grep " $ASSET\$" "$TMP_DIR/SHA256SUMS.txt" | awk '{print $1}' | head -n 1 || true)"
+if [ -z "$EXPECTED" ]; then
+  echo "error: missing SHA-256 entry for $ASSET in SHA256SUMS.txt" >&2
+  exit 1
 fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "$TMP_DIR/$ASSET" | awk '{print $1}')"
+elif command -v shasum >/dev/null 2>&1; then
+  ACTUAL="$(shasum -a 256 "$TMP_DIR/$ASSET" | awk '{print $1}')"
+else
+  echo "error: neither sha256sum nor shasum is available to verify download" >&2
+  exit 1
+fi
+
+if [ "$EXPECTED" != "$ACTUAL" ]; then
+  echo "error: SHA-256 mismatch for $ASSET (expected $EXPECTED, got $ACTUAL)" >&2
+  exit 1
+fi
+echo "Verified SHA-256: $ACTUAL"
 
 mkdir -p "$TMP_DIR/extract" "$INSTALL_DIR"
 tar -xzf "$TMP_DIR/$ASSET" -C "$TMP_DIR/extract"

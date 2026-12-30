@@ -22,19 +22,21 @@ try {
     Invoke-WebRequest -Uri $zipAsset.browser_download_url -OutFile $zipPath
 
     $sumsAsset = $release.assets | Where-Object { $_.name -eq "SHA256SUMS.txt" } | Select-Object -First 1
-    if ($sumsAsset) {
-        $sumsPath = Join-Path $tmpDir "SHA256SUMS.txt"
-        Invoke-WebRequest -Uri $sumsAsset.browser_download_url -OutFile $sumsPath
-        $expectedLine = Get-Content $sumsPath | Where-Object { $_ -match $asset } | Select-Object -First 1
-        if ($expectedLine) {
-            $expected = ($expectedLine -split '\s+')[0].ToLowerInvariant()
-            $actual = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($expected -ne $actual) {
-                throw "SHA-256 mismatch for ${asset}: expected $expected, got $actual"
-            }
-            Write-Host "Verified SHA-256: $actual"
-        }
+    if (-not $sumsAsset) {
+        throw "SHA256SUMS.txt missing from release $tag; refusing unverified install"
     }
+    $sumsPath = Join-Path $tmpDir "SHA256SUMS.txt"
+    Invoke-WebRequest -Uri $sumsAsset.browser_download_url -OutFile $sumsPath
+    $expectedLine = Get-Content $sumsPath | Where-Object { $_ -match $asset } | Select-Object -First 1
+    if (-not $expectedLine) {
+        throw "Missing SHA-256 entry for $asset in SHA256SUMS.txt"
+    }
+    $expected = ($expectedLine -split '\s+')[0].ToLowerInvariant()
+    $actual = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($expected -ne $actual) {
+        throw "SHA-256 mismatch for ${asset}: expected $expected, got $actual"
+    }
+    Write-Host "Verified SHA-256: $actual"
 
     $extractDir = Join-Path $tmpDir "extract"
     Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force

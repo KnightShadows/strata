@@ -18,7 +18,7 @@
 
 This project is an updated version in pure Blood of [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta).
 
-**Current status (`0.1.1`):** `strata` currently generates four built-in smooth revolved shapes (`cup`, `vase`, `pawn`, `bowl`) plus a `box` directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders 384×384 PNG previews using its own Z-buffer software renderer ([`src/render.blood`](src/render.blood)). Mesh import, custom user profiles, CSG booleans, and linking the standalone `blood/strata_*` contract units are not yet implemented.
+**Current status (`0.1.3`):** `strata` currently generates four built-in smooth revolved shapes (`cup`, `vase`, `pawn`, `bowl`), a `box`, and a multi-material miniature `village` diorama directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders PNG previews using its own Z-buffer software renderer ([`src/render.blood`](src/render.blood)). Mesh import, custom user profiles, and CSG booleans are not yet implemented.
 
 ## 3D Village Map (Generated &amp; Rendered Natively in Pure Blood)
 

@@ -18,15 +18,7 @@ fn clamp01(x: f64) -> f64 {
 }
 
 fn fast_sqrt(x: f64) -> f64 {
-    if x <= 0.0000000000000001 { return 0.0 }
-    let g = if x > 1.0 { x * 0.5 } else { 1.0 }
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g = 0.5 * (g + x / g)
-    g
+    strata.math.sqrt_f64(x)
 }
 
 fn aces_filmic(x: f64) -> f64 {
