@@ -90,7 +90,12 @@ jobs:
         shell: pwsh
         run: |
           "version" | .\bin\${{ matrix.bin }}
-          "cup 24" | .\bin\${{ matrix.bin }} | Select-Object -First 5
+          $tmpObj = Join-Path $env:RUNNER_TEMP "cup.obj"
+          "cup 24" | .\bin\${{ matrix.bin }} | Set-Content -Path $tmpObj -Encoding utf8
+          Get-Content -Path $tmpObj -TotalCount 5
+          if (-not (Select-String -Path $tmpObj -Pattern "^o strata_cup" -Quiet)) {
+            throw "cup 24 output missing 'o strata_cup'"
+          }
 
       - name: Package release archive (Unix)
         if: runner.os != 'Windows'

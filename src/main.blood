@@ -1,7 +1,7 @@
 // Unified strata CLI entrypoint (pure Blood).
 namespace strata
 
-pub const VERSION: str = "0.1.3"
+pub const VERSION: str = "0.1.4"
 pub const MIN_SEGS: u64 = 8u64
 pub const MAX_SEGS: u64 = 512u64
 
@@ -30,7 +30,7 @@ fn parse_segs_strict(s: str) -> u64 fails { ArgError } {
 }
 
 fn help_text() -> str {
-    "strata $VERSION — pure Blood procedural 3D shape generator & software renderer\n\nCommands (stdin):\n  cup [segs]         Emit smooth watertight cup OBJ ($MIN_SEGS..=$MAX_SEGS, default 48)\n  vase [segs]        Emit smooth watertight vase OBJ (default 64)\n  pawn [segs]        Emit smooth watertight chess pawn OBJ (default 48)\n  bowl [segs]        Emit smooth watertight ceramic bowl OBJ (default 64)\n  cup_stl [segs]     Emit watertight cup ASCII STL (default 48)\n  vase_stl [segs]    Emit watertight vase ASCII STL (default 64)\n  pawn_stl [segs]    Emit watertight pawn ASCII STL (default 48)\n  bowl_stl [segs]    Emit watertight bowl ASCII STL (default 64)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  mtl                Emit PBR material library (strata.mtl)\n  village            Emit 3D village diorama OBJ (multi-material)\n  village_mtl        Emit village PBR material library (village.mtl)\n  render_cup [segs]  Render 384x384 PNG to stdout (default 72)\n  render_vase [segs] Render 384x384 PNG to stdout (default 72)\n  render_pawn [segs] Render 384x384 PNG to stdout (default 72)\n  render_bowl [segs] Render 384x384 PNG to stdout (default 72)\n  render_village     Render 800x600 village diorama PNG to stdout\n  version            Print version\n  help               Print this help\n"
+    "strata $VERSION — pure Blood procedural 3D shape generator & software renderer\n\nCommands (stdin):\n  cup [segs]         Emit smooth watertight cup OBJ ($MIN_SEGS..=$MAX_SEGS, default 48)\n  vase [segs]        Emit smooth watertight vase OBJ (default 64)\n  pawn [segs]        Emit smooth watertight chess pawn OBJ (default 48)\n  bowl [segs]        Emit smooth watertight ceramic bowl OBJ (default 64)\n  cup_stl [segs]     Emit watertight cup ASCII STL (default 48)\n  vase_stl [segs]    Emit watertight vase ASCII STL (default 64)\n  pawn_stl [segs]    Emit watertight pawn ASCII STL (default 48)\n  bowl_stl [segs]    Emit watertight bowl ASCII STL (default 64)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  mtl                Emit PBR material library (strata.mtl)\n  city               Emit realistic 3D game city OBJ (multi-material)\n  city_mtl           Emit city PBR material library (city.mtl)\n  render_cup [segs]  Render 384x384 PNG to stdout (default 72)\n  render_vase [segs] Render 384x384 PNG to stdout (default 72)\n  render_pawn [segs] Render 384x384 PNG to stdout (default 72)\n  render_bowl [segs] Render 384x384 PNG to stdout (default 72)\n  render_city        Render 1200x800 game city PNG to stdout\n  version            Print version\n  help               Print this help\n"
 }
 
 fn ok_res(s: str) -> CmdResult { CmdResult { ok: true, output: s.clone() } }
@@ -41,8 +41,8 @@ pub fn dispatch_result(input: str) -> CmdResult {
     if t.is_empty() || t == "help" { return ok_res(help_text()) }
     if t == "version" { return ok_res("strata $VERSION (pure Blood)\n") }
     if t == "mtl" { return ok_res(strata.export.export_materials_mtl()) }
-    if t == "village_mtl" { return ok_res(strata.village.export_village_mtl()) }
-    if t == "village_obj" || t == "village" { return ok_res(strata.village.export_village_obj()) }
+    if t == "city_mtl" { return ok_res(strata.city.export_city_mtl()) }
+    if t == "city_obj" || t == "city" { return ok_res(strata.city.export_city_obj()) }
     if t == "box" || t == "box_obj" { return ok_res(strata.export.export_box_obj(4.0, 2.0, 0.4)) }
     if t == "box_stl" { return ok_res(strata.export.export_box_stl(4.0, 2.0, 0.4)) }
 
@@ -138,8 +138,8 @@ fn handle_render_cmd(input: str) -> Option<u8> needs { std.sys.Stdio } {
         return .Some(write_render(strata.primitives.pawn_profile(), strata.render.mat_brushed_brass(), segs, 0.0, 1.13))
     }
     if input == "render_bowl" { return .Some(write_render(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), 72u64, 0.0, 0.065)) }
-    if input == "render_village" {
-        let png = strata.village.render_village_png(800u64, 600u64)
+    if input == "render_city" {
+        let png = strata.city.render_city_png(1200u64, 800u64)
         let pb = std.bytes.Bytes.from_vec(move png)
         let ok = try { std.sys.Stdio.write_out(pb.view_of())?; true } catch { std.sys.IoError { .. } => false }
         return .Some(if ok { 0u8 } else { 1u8 })
@@ -178,7 +178,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
 
 test "dispatch handles models, STL, strict errors, and version" {
     assert dispatch_result("version").ok
-    assert dispatch("version").contains("0.1.3")
+    assert dispatch("version").contains("0.1.4")
     assert dispatch("cup 24").contains("o strata_cup")
     assert dispatch("cup_stl 16").starts_with("solid strata_cup\n")
     assert dispatch("vase 32").contains("o strata_vase")

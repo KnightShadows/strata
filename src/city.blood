@@ -1,0 +1,573 @@
+// Pure-Blood Realistic 3D Game City Map Generator for strata.
+// Generates a modern downtown intersection map with multi-lane asphalt avenues, zebra crosswalks,
+// raised concrete sidewalks, glass curtain-wall skyscrapers, brick/sandstone mid-rises,
+// rooftop mechanical units & helipad, central park plaza, cars, trees, and streetlights.
+namespace strata.city
+
+pub struct Tri {
+    pub ax: f64, pub ay: f64, pub az: f64,
+    pub bx: f64, pub by: f64, pub bz: f64,
+    pub cx: f64, pub cy: f64, pub cz: f64,
+    pub mat_id: u8,
+}
+
+fn mat_name(id: u8) -> str {
+    match id {
+        0u8  => "asphalt",
+        1u8  => "concrete_sidewalk",
+        2u8  => "road_marking",
+        3u8  => "park_grass",
+        4u8  => "glass_tower",
+        5u8  => "steel_frame",
+        6u8  => "brick_facade",
+        7u8  => "limestone_facade",
+        8u8  => "charcoal_tower",
+        9u8  => "window_glass",
+        10u8 => "tree_foliage",
+        11u8 => "tree_bark",
+        12u8 => "car_red",
+        13u8 => "car_white",
+        14u8 => "car_slate",
+        15u8 => "helipad_yellow",
+        16u8 => "street_lamp",
+        _    => "subbase_earth",
+    }
+}
+
+fn mat_render(id: u8) -> strata.render.RenderMat {
+    match id {
+        0u8  => strata.render.RenderMat { r: 0.14, g: 0.15, b: 0.17, spec: 0.08, shininess: 10.0 }, // asphalt
+        1u8  => strata.render.RenderMat { r: 0.62, g: 0.61, b: 0.58, spec: 0.10, shininess: 10.0 }, // concrete sidewalk
+        2u8  => strata.render.RenderMat { r: 0.92, g: 0.91, b: 0.88, spec: 0.08, shininess: 8.0 },  // white road markings
+        3u8  => strata.render.RenderMat { r: 0.18, g: 0.36, b: 0.14, spec: 0.04, shininess: 6.0 },  // urban park grass
+        4u8  => strata.render.RenderMat { r: 0.24, g: 0.42, b: 0.58, spec: 0.90, shininess: 64.0 }, // blue glass tower
+        5u8  => strata.render.RenderMat { r: 0.34, g: 0.37, b: 0.42, spec: 0.55, shininess: 32.0 }, // structural steel
+        6u8  => strata.render.RenderMat { r: 0.52, g: 0.24, b: 0.17, spec: 0.10, shininess: 10.0 }, // warm brick facade
+        7u8  => strata.render.RenderMat { r: 0.78, g: 0.74, b: 0.66, spec: 0.12, shininess: 12.0 }, // sandstone/limestone
+        8u8  => strata.render.RenderMat { r: 0.17, g: 0.19, b: 0.23, spec: 0.45, shininess: 28.0 }, // dark charcoal tower
+        9u8  => strata.render.RenderMat { r: 0.14, g: 0.22, b: 0.30, spec: 0.92, shininess: 64.0 }, // dark reflective glass
+        10u8 => strata.render.RenderMat { r: 0.12, g: 0.30, b: 0.14, spec: 0.06, shininess: 8.0 },  // tree foliage
+        11u8 => strata.render.RenderMat { r: 0.24, g: 0.16, b: 0.10, spec: 0.06, shininess: 8.0 },  // bark
+        12u8 => strata.render.RenderMat { r: 0.68, g: 0.14, b: 0.14, spec: 0.70, shininess: 42.0 }, // red car
+        13u8 => strata.render.RenderMat { r: 0.88, g: 0.88, b: 0.86, spec: 0.70, shininess: 42.0 }, // white car
+        14u8 => strata.render.RenderMat { r: 0.22, g: 0.32, b: 0.46, spec: 0.70, shininess: 42.0 }, // slate car
+        15u8 => strata.render.RenderMat { r: 0.88, g: 0.70, b: 0.14, spec: 0.18, shininess: 16.0 }, // helipad yellow
+        16u8 => strata.render.RenderMat { r: 0.98, g: 0.88, b: 0.52, spec: 0.60, shininess: 24.0 }, // warm lamp
+        _    => strata.render.RenderMat { r: 0.18, g: 0.17, b: 0.16, spec: 0.03, shininess: 4.0 },  // deep subbase
+    }
+}
+
+fn push_tri(mut tris: Vec<Tri>, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, cx: f64, cy: f64, cz: f64, mat_id: u8) {
+    tris.push(Tri {
+        ax: ax, ay: ay, az: az,
+        bx: bx, by: by, bz: bz,
+        cx: cx, cy: cy, cz: cz,
+        mat_id: mat_id,
+    })
+}
+
+fn push_quad(mut tris: Vec<Tri>, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64, x2: f64, y2: f64, z2: f64, x3: f64, y3: f64, z3: f64, mat_id: u8) {
+    push_tri(mut tris, x0, y0, z0, x1, y1, z1, x2, y2, z2, mat_id)
+    push_tri(mut tris, x0, y0, z0, x2, y2, z2, x3, y3, z3, mat_id)
+}
+
+fn add_box(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, sx: f64, sy: f64, sz: f64, mat_id: u8) {
+    let x0 = cx - sx * 0.5; let x1 = cx + sx * 0.5
+    let y0 = cy - sy * 0.5; let y1 = cy + sy * 0.5
+    let z1 = z0 + sz
+    push_quad(mut tris, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, mat_id)
+    push_quad(mut tris, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, mat_id)
+    push_quad(mut tris, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, mat_id)
+    push_quad(mut tris, x1, y1, z0, x0, y1, z0, x0, y1, z1, x1, y1, z1, mat_id)
+    push_quad(mut tris, x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1, mat_id)
+    push_quad(mut tris, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, mat_id)
+}
+
+fn add_cylinder(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, r: f64, h: f64, segs: u64, mat_id: u8) {
+    let dtheta = strata.math.TWO_PI / segs.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let ux = 1.0; let uy = 0.0
+    let z1 = z0 + h
+    let i: u64 = 0u64
+    while i < segs {
+        let nx = ux * cd - uy * sd
+        let ny = uy * cd + ux * sd
+        if i + 1u64 == segs { nx = 1.0; ny = 0.0 }
+        let x0 = cx + r * ux; let y0 = cy + r * uy
+        let x1 = cx + r * nx; let y1 = cy + r * ny
+        push_quad(mut tris, x0, y0, z0, x1, y1, z0, x1, y1, z1, x0, y0, z1, mat_id)
+        push_tri(mut tris, cx, cy, z1, x0, y0, z1, x1, y1, z1, mat_id)
+        push_tri(mut tris, cx, cy, z0, x1, y1, z0, x0, y0, z0, mat_id)
+        ux = nx; uy = ny
+        i = i + 1u64
+    }
+}
+
+fn add_cone(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, r: f64, h: f64, segs: u64, mat_id: u8) {
+    let dtheta = strata.math.TWO_PI / segs.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let ux = 1.0; let uy = 0.0
+    let z1 = z0 + h
+    let i: u64 = 0u64
+    while i < segs {
+        let nx = ux * cd - uy * sd
+        let ny = uy * cd + ux * sd
+        if i + 1u64 == segs { nx = 1.0; ny = 0.0 }
+        let x0 = cx + r * ux; let y0 = cy + r * uy
+        let x1 = cx + r * nx; let y1 = cy + r * ny
+        push_tri(mut tris, x0, y0, z0, x1, y1, z0, cx, cy, z1, mat_id)
+        push_tri(mut tris, cx, cy, z0, x1, y1, z0, x0, y0, z0, mat_id)
+        ux = nx; uy = ny
+        i = i + 1u64
+    }
+}
+
+// Glass curtain-wall skyscraper with structural floor bands, recessed mullions, penthouse & spire.
+fn add_skyscraper(mut tris: Vec<Tri>, cx: f64, cy: f64, sx: f64, sy: f64, h: f64, glass_mat: u8, floors: u64, has_spire: bool) {
+    let z0 = 0.06
+    // Podium lobby
+    add_box(mut tris, cx, cy, z0, sx + 0.14, sy + 0.14, 0.28, 1u8)
+    // Main glass tower shaft
+    add_box(mut tris, cx, cy, z0 + 0.28, sx, sy, h, glass_mat)
+    // Horizontal steel floor slab bands
+    let f: u64 = 1u64
+    let step = h / floors.to_f64()
+    while f <= floors {
+        let zf = z0 + 0.28 + step * f.to_f64()
+        add_box(mut tris, cx, cy, zf - 0.025, sx + 0.035, sy + 0.035, 0.038, 5u8)
+        f = f + 1u64
+    }
+    // Corner structural steel columns
+    let hx = sx * 0.5; let hy = sy * 0.5
+    add_box(mut tris, cx - hx, cy - hy, z0 + 0.28, 0.07, 0.07, h + 0.04, 5u8)
+    add_box(mut tris, cx + hx, cy - hy, z0 + 0.28, 0.07, 0.07, h + 0.04, 5u8)
+    add_box(mut tris, cx - hx, cy + hy, z0 + 0.28, 0.07, 0.07, h + 0.04, 5u8)
+    add_box(mut tris, cx + hx, cy + hy, z0 + 0.28, 0.07, 0.07, h + 0.04, 5u8)
+    // Setback mechanical crown & rooftop HVAC unit
+    let ztop = z0 + 0.28 + h + 0.015
+    add_box(mut tris, cx, cy, ztop, sx * 0.72, sy * 0.72, 0.28, 8u8)
+    add_box(mut tris, cx - sx * 0.12, cy + sy * 0.10, ztop + 0.28, 0.22, 0.18, 0.10, 5u8)
+    if has_spire {
+        add_cylinder(mut tris, cx, cy, ztop + 0.28, 0.04, 0.65, 8u64, 5u8)
+        add_box(mut tris, cx, cy, ztop + 0.92, 0.05, 0.05, 0.05, 16u8)
+    }
+}
+
+// Mid-rise brick or limestone apartment/office building with window grids and rooftop parapet.
+fn add_midrise(mut tris: Vec<Tri>, cx: f64, cy: f64, sx: f64, sy: f64, h: f64, facade_mat: u8, floors: u64) {
+    let z0 = 0.06
+    add_box(mut tris, cx, cy, z0, sx + 0.06, sy + 0.06, 0.14, 1u8)
+    add_box(mut tris, cx, cy, z0 + 0.14, sx, sy, h, facade_mat)
+    // Rooftop parapet wall + HVAC box
+    let ztop = z0 + 0.14 + h
+    add_box(mut tris, cx, cy, ztop, sx + 0.05, sy + 0.05, 0.07, 5u8)
+    add_box(mut tris, cx + sx * 0.18, cy + sy * 0.15, ztop + 0.07, 0.24, 0.22, 0.11, 5u8)
+    // Window bands on front (-Y) and side (+X/-X) faces
+    let step = h / floors.to_f64()
+    let f: u64 = 0u64
+    while f < floors {
+        let wz = z0 + 0.18 + step * f.to_f64()
+        let wh = step * 0.56
+        // Front windows
+        add_box(mut tris, cx - sx * 0.28, cy - sy * 0.5 - 0.01, wz, sx * 0.22, 0.02, wh, 9u8)
+        add_box(mut tris, cx,             cy - sy * 0.5 - 0.01, wz, sx * 0.22, 0.02, wh, 9u8)
+        add_box(mut tris, cx + sx * 0.28, cy - sy * 0.5 - 0.01, wz, sx * 0.22, 0.02, wh, 9u8)
+        // Right & left side windows
+        add_box(mut tris, cx + sx * 0.5 + 0.01, cy - sy * 0.22, wz, 0.02, sy * 0.30, wh, 9u8)
+        add_box(mut tris, cx + sx * 0.5 + 0.01, cy + sy * 0.22, wz, 0.02, sy * 0.30, wh, 9u8)
+        add_box(mut tris, cx - sx * 0.5 - 0.01, cy - sy * 0.22, wz, 0.02, sy * 0.30, wh, 9u8)
+        add_box(mut tris, cx - sx * 0.5 - 0.01, cy + sy * 0.22, wz, 0.02, sy * 0.30, wh, 9u8)
+        // Floor cornice line
+        add_box(mut tris, cx, cy, wz + wh + 0.03, sx + 0.03, sy + 0.03, 0.022, 1u8)
+        f = f + 1u64
+    }
+}
+
+// Low-poly modern city tower with rooftop helipad (H).
+fn add_helipad_tower(mut tris: Vec<Tri>, cx: f64, cy: f64, sx: f64, sy: f64, h: f64) {
+    add_skyscraper(mut tris, cx, cy, sx, sy, h, 8u8, 6u64, false)
+    let zp = 0.06 + 0.28 + h + 0.295
+    add_cylinder(mut tris, cx, cy, zp, 0.36, 0.02, 18u64, 0u8)
+    // Yellow H pad marking
+    add_box(mut tris, cx - 0.12, cy, zp + 0.02, 0.05, 0.32, 0.01, 15u8)
+    add_box(mut tris, cx + 0.12, cy, zp + 0.02, 0.05, 0.32, 0.01, 15u8)
+    add_box(mut tris, cx, cy, zp + 0.02, 0.24, 0.05, 0.01, 15u8)
+}
+
+fn add_car_x(mut tris: Vec<Tri>, cx: f64, cy: f64, body_mat: u8) {
+    add_box(mut tris, cx, cy, 0.03, 0.42, 0.20, 0.09, body_mat)
+    add_box(mut tris, cx - 0.02, cy, 0.12, 0.22, 0.17, 0.075, 9u8)
+    add_box(mut tris, cx - 0.12, cy - 0.10, 0.01, 0.08, 0.03, 0.06, 0u8)
+    add_box(mut tris, cx + 0.12, cy - 0.10, 0.01, 0.08, 0.03, 0.06, 0u8)
+    add_box(mut tris, cx - 0.12, cy + 0.10, 0.01, 0.08, 0.03, 0.06, 0u8)
+    add_box(mut tris, cx + 0.12, cy + 0.10, 0.01, 0.08, 0.03, 0.06, 0u8)
+}
+
+fn add_car_y(mut tris: Vec<Tri>, cx: f64, cy: f64, body_mat: u8) {
+    add_box(mut tris, cx, cy, 0.03, 0.20, 0.42, 0.09, body_mat)
+    add_box(mut tris, cx, cy - 0.02, 0.12, 0.17, 0.22, 0.075, 9u8)
+    add_box(mut tris, cx - 0.10, cy - 0.12, 0.01, 0.03, 0.08, 0.06, 0u8)
+    add_box(mut tris, cx - 0.10, cy + 0.12, 0.01, 0.03, 0.08, 0.06, 0u8)
+    add_box(mut tris, cx + 0.10, cy - 0.12, 0.01, 0.03, 0.08, 0.06, 0u8)
+    add_box(mut tris, cx + 0.10, cy + 0.12, 0.01, 0.03, 0.08, 0.06, 0u8)
+}
+
+fn add_city_tree(mut tris: Vec<Tri>, cx: f64, cy: f64, s: f64) {
+    add_cylinder(mut tris, cx, cy, 0.06, 0.045 * s, 0.28 * s, 6u64, 11u8)
+    add_cone(mut tris, cx, cy, 0.24 * s, 0.26 * s, 0.34 * s, 10u64, 10u8)
+    add_cone(mut tris, cx, cy, 0.42 * s, 0.20 * s, 0.30 * s, 10u64, 10u8)
+}
+
+fn add_streetlight(mut tris: Vec<Tri>, cx: f64, cy: f64) {
+    add_cylinder(mut tris, cx, cy, 0.06, 0.024, 0.62, 6u64, 5u8)
+    add_box(mut tris, cx, cy, 0.68, 0.09, 0.09, 0.055, 16u8)
+}
+
+pub fn build_city() -> Vec<Tri> {
+    let tris = Vec.new<Tri>()
+
+    // Large 3x3 city slab (subbase earth + full asphalt road network)
+    add_box(mut tris, 0.0, 0.0, -0.36, 12.6, 12.6, 0.34, 17u8)
+    add_box(mut tris, 0.0, 0.0, -0.02, 12.6, 12.6, 0.025, 0u8)
+
+    // 9 raised concrete sidewalk city blocks (3x3 grid at -3.9, 0.0, +3.9)
+    let bx: f64 = -3.9
+    while bx <= 3.95 {
+        let by: f64 = -3.9
+        while by <= 3.95 {
+            add_box(mut tris, bx, by, 0.0, 2.84, 2.84, 0.06, 1u8)
+            by = by + 3.9
+        }
+        bx = bx + 3.9
+    }
+
+    // Dashed white lane markings along all 4 avenues (x = -1.95, +1.95; y = -1.95, +1.95)
+    let av_list = Vec.new<f64>()
+    av_list.push(-1.95)
+    av_list.push(1.95)
+    let ai: u64 = 0u64
+    while ai < 2u64 {
+        let av = av_list[ai]
+        let d: f64 = -5.6
+        while d <= 5.65 {
+            let near_cross = (d > -2.85 && d < -1.05) || (d > 1.05 && d < 2.85)
+            if !near_cross {
+                add_box(mut tris, d, av, 0.008, 0.38, 0.045, 0.006, 2u8)
+                add_box(mut tris, av, d, 0.008, 0.045, 0.38, 0.006, 2u8)
+            }
+            d = d + 0.78
+        }
+        ai = ai + 1u64
+    }
+
+    // Zebra pedestrian crosswalks at all 4 main intersections
+    let ix: u64 = 0u64
+    while ix < 2u64 {
+        let ax = av_list[ix]
+        let iy: u64 = 0u64
+        while iy < 2u64 {
+            let ay = av_list[iy]
+            let s: f64 = -0.38
+            while s <= 0.40 {
+                add_box(mut tris, ax + s, ay + 0.68, 0.008, 0.10, 0.28, 0.006, 2u8)
+                add_box(mut tris, ax + s, ay - 0.68, 0.008, 0.10, 0.28, 0.006, 2u8)
+                add_box(mut tris, ax + 0.68, ay + s, 0.008, 0.28, 0.10, 0.006, 2u8)
+                add_box(mut tris, ax - 0.68, ay + s, 0.008, 0.28, 0.10, 0.006, 2u8)
+                s = s + 0.24
+            }
+            iy = iy + 1u64
+        }
+        ix = ix + 1u64
+    }
+
+    // === 1. NW Block (-3.9, +3.9): 3 Financial Skyscrapers ===
+    add_skyscraper(mut tris, -3.55,  4.10, 1.08, 1.02, 3.20, 4u8, 11u64, true)
+    add_skyscraper(mut tris, -4.68,  3.50, 0.86, 1.05, 2.15, 8u8, 7u64, false)
+    add_midrise(mut tris,    -3.75,  2.95, 1.10, 0.72, 1.35, 7u8, 4u64)
+
+    // === 2. North Block (0.0, +3.9): 4 Commercial Buildings ===
+    add_skyscraper(mut tris, -0.58,  4.12, 0.96, 0.96, 2.65, 4u8, 9u64, false)
+    add_midrise(mut tris,     0.64,  4.10, 0.94, 0.98, 1.75, 6u8, 6u64)
+    add_midrise(mut tris,    -0.58,  3.00, 0.98, 0.76, 1.28, 7u8, 4u64)
+    add_midrise(mut tris,     0.62,  3.00, 0.94, 0.78, 1.52, 8u8, 5u64)
+
+    // === 3. NE Block (+3.9, +3.9): 3 Helipad & Office Towers ===
+    add_helipad_tower(mut tris, 3.65,  4.10, 1.06, 1.06, 2.40)
+    add_midrise(mut tris,       4.72,  3.35, 0.82, 1.18, 1.58, 6u8, 5u64)
+    add_midrise(mut tris,       3.55,  2.98, 1.08, 0.72, 1.20, 4u8, 4u64)
+
+    // === 4. West Block (-3.9, 0.0): 3 Corporate Buildings ===
+    add_skyscraper(mut tris, -4.10,  0.48, 1.04, 0.98, 2.55, 8u8, 8u64, true)
+    add_midrise(mut tris,    -3.10, -0.46, 0.92, 0.92, 1.44, 6u8, 5u64)
+    add_midrise(mut tris,    -4.42, -0.58, 0.88, 0.82, 1.12, 7u8, 3u64)
+
+    // === 5. Center Block (0.0, 0.0): Central City Park Plaza ===
+    add_box(mut tris, 0.0, 0.0, 0.06, 2.48, 2.48, 0.025, 3u8)
+    add_box(mut tris, 0.0, 0.0, 0.085, 2.48, 0.34, 0.015, 1u8)
+    add_box(mut tris, 0.0, 0.0, 0.085, 0.34, 2.48, 0.015, 1u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.09, 0.46, 0.13, 18u64, 5u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.21, 0.36, 0.03, 18u64, 4u8)
+    add_cone(mut tris, 0.0, 0.0, 0.23, 0.13, 0.72, 8u64, 5u8)
+    add_city_tree(mut tris, -0.78,  0.78, 1.10)
+    add_city_tree(mut tris,  0.78,  0.78, 1.00)
+    add_city_tree(mut tris, -0.78, -0.78, 1.05)
+    add_city_tree(mut tris,  0.78, -0.78, 0.95)
+    add_city_tree(mut tris, -0.92,  0.0,  0.80)
+    add_city_tree(mut tris,  0.92,  0.0,  0.85)
+
+    // === 6. East Block (+3.9, 0.0): 3 Tall Towers & Retail ===
+    add_skyscraper(mut tris,  4.12,  0.38, 1.02, 1.00, 2.75, 4u8, 9u64, true)
+    add_midrise(mut tris,     3.12, -0.52, 0.92, 0.88, 1.38, 7u8, 4u64)
+    add_midrise(mut tris,     4.42, -0.58, 0.88, 0.82, 1.60, 6u8, 5u64)
+
+    // === 7. SW Block (-3.9, -3.9): 3 Residential Mid-Rises ===
+    add_skyscraper(mut tris, -4.18, -3.55, 0.98, 0.96, 2.05, 4u8, 7u64, false)
+    add_midrise(mut tris,    -3.12, -4.25, 0.92, 1.04, 1.46, 6u8, 5u64)
+    add_midrise(mut tris,    -4.38, -4.65, 0.96, 0.72, 1.05, 7u8, 3u64)
+
+    // === 8. South Block (0.0, -3.9): 3 Downtown Towers ===
+    add_skyscraper(mut tris, -0.42, -3.72, 1.12, 1.02, 2.88, 8u8, 9u64, true)
+    add_midrise(mut tris,     0.74, -3.45, 0.84, 0.98, 1.56, 4u8, 5u64)
+    add_midrise(mut tris,     0.32, -4.68, 1.28, 0.72, 1.15, 7u8, 4u64)
+
+    // === 9. SE Block (+3.9, -3.9): 3 Helipad & Downtown Buildings ===
+    add_helipad_tower(mut tris, 3.68, -3.65, 1.06, 1.06, 1.88)
+    add_midrise(mut tris,       4.72, -4.22, 0.82, 1.14, 1.32, 6u8, 4u64)
+    add_midrise(mut tris,       3.48, -4.75, 1.10, 0.68, 0.98, 7u8, 3u64)
+
+    // === 12 Street Cars driving along the 4 avenues ===
+    add_car_x(mut tris, -3.85,  2.24, 12u8)
+    add_car_x(mut tris, -0.20,  1.66, 13u8)
+    add_car_x(mut tris,  3.75,  2.24, 14u8)
+    add_car_x(mut tris, -3.65, -1.66, 13u8)
+    add_car_x(mut tris,  0.45, -2.24, 12u8)
+    add_car_x(mut tris,  3.95, -1.66, 14u8)
+    add_car_y(mut tris, -1.66,  3.80, 14u8)
+    add_car_y(mut tris, -2.24, -0.15, 12u8)
+    add_car_y(mut tris, -1.66, -3.90, 13u8)
+    add_car_y(mut tris,  2.24,  3.70, 12u8)
+    add_car_y(mut tris,  1.66,  0.20, 14u8)
+    add_car_y(mut tris,  2.24, -3.75, 13u8)
+
+    // === 16 Modern Streetlights at all 4 intersections ===
+    let lx_i: u64 = 0u64
+    while lx_i < 2u64 {
+        let ax = av_list[lx_i]
+        let ly_i: u64 = 0u64
+        while ly_i < 2u64 {
+            let ay = av_list[ly_i]
+            add_streetlight(mut tris, ax - 0.66, ay - 0.66)
+            add_streetlight(mut tris, ax + 0.66, ay - 0.66)
+            add_streetlight(mut tris, ax - 0.66, ay + 0.66)
+            add_streetlight(mut tris, ax + 0.66, ay + 0.66)
+            ly_i = ly_i + 1u64
+        }
+        lx_i = lx_i + 1u64
+    }
+
+    tris
+}
+
+pub fn export_city_mtl() -> str {
+    "# strata Realistic 3D Game City Material Library\n\nnewmtl asphalt\nKd 0.14 0.15 0.17\nPr 0.88\n\nnewmtl concrete_sidewalk\nKd 0.62 0.61 0.58\nPr 0.85\n\nnewmtl road_marking\nKd 0.92 0.91 0.88\nPr 0.75\n\nnewmtl park_grass\nKd 0.18 0.36 0.14\nPr 0.92\n\nnewmtl glass_tower\nKd 0.24 0.42 0.58\nPm 0.45\nPr 0.12\n\nnewmtl steel_frame\nKd 0.34 0.37 0.42\nPm 0.75\nPr 0.32\n\nnewmtl brick_facade\nKd 0.52 0.24 0.17\nPr 0.88\n\nnewmtl limestone_facade\nKd 0.78 0.74 0.66\nPr 0.82\n\nnewmtl charcoal_tower\nKd 0.17 0.19 0.23\nPm 0.35\nPr 0.38\n\nnewmtl window_glass\nKd 0.14 0.22 0.30\nPm 0.60\nPr 0.08\n\nnewmtl tree_foliage\nKd 0.12 0.30 0.14\nPr 0.90\n\nnewmtl tree_bark\nKd 0.24 0.16 0.10\nPr 0.92\n\nnewmtl car_red\nKd 0.68 0.14 0.14\nPm 0.50\nPr 0.24\n\nnewmtl car_white\nKd 0.88 0.88 0.86\nPm 0.30\nPr 0.24\n\nnewmtl car_slate\nKd 0.22 0.32 0.46\nPm 0.55\nPr 0.24\n\nnewmtl helipad_yellow\nKd 0.88 0.70 0.14\nPr 0.72\n\nnewmtl street_lamp\nKd 0.98 0.88 0.52\nKe 0.85 0.70 0.30\n\nnewmtl subbase_earth\nKd 0.18 0.17 0.16\nPr 0.96\n"
+}
+
+pub fn export_city_obj() -> str {
+    let tris = build_city()
+    let b = std.bytes.Bytes.new()
+    b.push_str("# strata Realistic 3D Game City Map (pure Blood)\nmtllib city.mtl\no strata_city\n")
+    let i: u64 = 0u64
+    while i < tris.len() {
+        let t = tris[i]
+        b.push_str("v ${t.ax} ${t.ay} ${t.az}\n")
+        b.push_str("v ${t.bx} ${t.by} ${t.bz}\n")
+        b.push_str("v ${t.cx} ${t.cy} ${t.cz}\n")
+        i = i + 1u64
+    }
+    let last_mat: u8 = 255u8
+    let j: u64 = 0u64
+    while j < tris.len() {
+        let t = tris[j]
+        if t.mat_id != last_mat {
+            last_mat = t.mat_id
+            b.push_str("usemtl ${mat_name(t.mat_id)}\n")
+        }
+        let v0 = j * 3u64 + 1u64
+        b.push_str("f $v0 ${v0 + 1u64} ${v0 + 2u64}\n")
+        j = j + 1u64
+    }
+    b.to_str() ?? ""
+}
+
+// Ultra-fast pure-Blood renderer for the 3x3 25-building city:
+// packed u32 framebuffer (3x fewer writes), combined ACES+sRGB LUT (0 divs, 0 sqrt per pixel),
+// incremental edge+depth stepping, convex scanline early-exit, and single-pass Fixed-Huffman RLE PNG.
+pub fn render_city_png(width: u64, height: u64) -> Vec<u8> {
+    let tris = build_city()
+    let tonemap_lut = strata.render.build_aces_srgb_lut()
+    let hx_f = width.to_f64() * 0.5
+    let hy_f = height.to_f64() * 0.5
+    let scale = (if width < height { width } else { height }).to_f64() * 0.072
+
+    // Precompute sky backdrop gradient row-by-row into packed 0x00RRGGBB u32 framebuffer.
+    let fb = Vec.new<u32>()
+    let zbuf = Vec.new<f64>()
+    let inv_h = 1.0 / height.to_f64()
+    let y: u64 = 0u64
+    while y < height {
+        let t = y.to_f64() * inv_h
+        let br = (96.0 + 138.0 * t).to_u64().to_u32()
+        let bg = (132.0 + 88.0 * t).to_u64().to_u32()
+        let bb = (182.0 + 42.0 * t).to_u64().to_u32()
+        let sky_px = (br << 16u32) | (bg << 8u32) | bb
+        let x: u64 = 0u64
+        while x < width {
+            fb.push(sky_px)
+            zbuf.push(0.0 - 9999.0)
+            x = x + 1u64
+        }
+        y = y + 1u64
+    }
+
+    let yaw = 0.68
+    let cy = strata.math.fast_cos(yaw); let sy = strata.math.fast_sin(yaw)
+    let pitch = 0.50
+    let cp = strata.math.fast_cos(pitch); let sp = strata.math.fast_sin(pitch)
+    let lx = 0.0 - 0.78; let ly = 0.0 - 0.40; let lz = 0.48
+    let fx2 = 0.62; let fy2 = 0.54; let fz2 = 0.57
+    let max_x_f = (width - 1u64).to_f64()
+    let max_y_f = (height - 1u64).to_f64()
+
+    let ti: u64 = 0u64
+    while ti < tris.len() {
+        let t = tris[ti]
+        let ax1 = t.ax * cy - t.ay * sy; let ay1 = t.ax * sy + t.ay * cy; let az1 = t.az
+        let bx1 = t.bx * cy - t.by * sy; let by1 = t.bx * sy + t.by * cy; let bz1 = t.bz
+        let cx1 = t.cx * cy - t.cy * sy; let cy1 = t.cx * sy + t.cy * cy; let cz1 = t.cz
+
+        let sx0 = hx_f + ax1 * scale; let sy0 = hy_f + 125.0 - (az1 * cp + ay1 * sp) * scale; let d0 = az1 * sp - ay1 * cp
+        let sx1 = hx_f + bx1 * scale; let sy1 = hy_f + 125.0 - (bz1 * cp + by1 * sp) * scale; let d1 = bz1 * sp - by1 * cp
+        let sx2 = hx_f + cx1 * scale; let sy2 = hy_f + 125.0 - (cz1 * cp + cy1 * sp) * scale; let d2 = cz1 * sp - cy1 * cp
+
+        // Signed screen-space area (also serves as fast backface cull before normal/sqrt!)
+        let area = (sx1 - sx0) * (sy2 - sy0) - (sy1 - sy0) * (sx2 - sx0)
+        if area < -0.0001 {
+            // Fast bounding-box reject before normal calculation
+            let minx = sx0; if sx1 < minx { minx = sx1 }; if sx2 < minx { minx = sx2 }
+            let maxx = sx0; if sx1 > maxx { maxx = sx1 }; if sx2 > maxx { maxx = sx2 }
+            let miny = sy0; if sy1 < miny { miny = sy1 }; if sy2 < miny { miny = sy2 }
+            let maxy = sy0; if sy1 > maxy { maxy = sy1 }; if sy2 > maxy { maxy = sy2 }
+            if maxx >= 0.0 && minx <= max_x_f && maxy >= 0.0 && miny <= max_y_f {
+                let e1x = t.bx - t.ax; let e1y = t.by - t.ay; let e1z = t.bz - t.az
+                let e2x = t.cx - t.ax; let e2y = t.cy - t.ay; let e2z = t.cz - t.az
+                let fnx = e1y * e2z - e1z * e2y
+                let fny = e1z * e2x - e1x * e2z
+                let fnz = e1x * e2y - e1y * e2x
+                let nlen = strata.math.sqrt_f64(fnx * fnx + fny * fny + fnz * fnz)
+                if nlen > 0.0000001 {
+                    let inv_n = 1.0 / nlen
+                    let nx = fnx * inv_n; let ny = fny * inv_n; let nz = fnz * inv_n
+                    let inv_area = 1.0 / area
+                    let mat = mat_render(t.mat_id)
+                    let ndl = nx * lx + ny * ly + nz * lz
+                    let sun = if ndl > 0.0 { ndl } else { 0.0 }
+                    let fdl = nx * fx2 + ny * fy2 + nz * fz2
+                    let sky_fill = if fdl > 0.0 { fdl } else { 0.0 }
+                    let amb = 0.14 + 0.12 * (0.5 + 0.5 * nz)
+
+                    let base_r = mat.r * (amb + sun * 1.48 + sky_fill * 0.16)
+                    let base_g = mat.g * (amb + sun * 1.24 + sky_fill * 0.24)
+                    let base_b = mat.b * (amb + sun * 0.96 + sky_fill * 0.42)
+                    let is_glass = t.mat_id == 4u8 || t.mat_id == 9u8
+                    let is_lamp = t.mat_id == 16u8
+
+                    let xs = if minx <= 0.0 { 0u64 } else { minx.to_u64() }
+                    let ys = if miny <= 0.0 { 0u64 } else { miny.to_u64() }
+                    let xe = if maxx >= max_x_f { width - 1u64 } else { maxx.to_u64() + 1u64 }
+                    let ye = if maxy >= max_y_f { height - 1u64 } else { maxy.to_u64() + 1u64 }
+
+                    // Incremental edge-function + depth step coefficients
+                    let dw0_dx = (sy1 - sy2) * inv_area
+                    let dw1_dx = (sy2 - sy0) * inv_area
+                    let dw0_dy = (sx2 - sx1) * inv_area
+                    let dw1_dy = (sx0 - sx2) * inv_area
+                    let dd_dx = dw0_dx * (d0 - d2) + dw1_dx * (d1 - d2)
+                    let dd_dy = dw0_dy * (d0 - d2) + dw1_dy * (d1 - d2)
+
+                    let x_start_f = xs.to_f64() + 0.5
+                    let y_start_f = ys.to_f64() + 0.5
+                    let w0_row = ((sx1 - x_start_f) * (sy2 - y_start_f) - (sy1 - y_start_f) * (sx2 - x_start_f)) * inv_area
+                    let w1_row = ((sx2 - x_start_f) * (sy0 - y_start_f) - (sy2 - y_start_f) * (sx0 - x_start_f)) * inv_area
+                    let d_row = w0_row * (d0 - d2) + w1_row * (d1 - d2) + d2
+
+                    // Precompute per-triangle packed 0x00RRGGBB color
+                    let avg_wz = (t.az + t.bz + t.cz) * (1.0 / 3.0)
+                    let h_norm = if avg_wz <= 0.0 { 0.0 } else if avg_wz >= 2.2 { 1.0 } else { avg_wz / 2.2 }
+                    let ao = if is_lamp { 1.0 } else { 0.56 + 0.44 * h_norm }
+                    let tri_r = base_r * ao
+                    let tri_g = base_g * ao
+                    let tri_b = base_b * ao
+                    if is_glass {
+                        let sheen = 0.08 + 0.22 * h_norm
+                        tri_r = tri_r + sheen * 0.65
+                        tri_g = tri_g + sheen * 0.85
+                        tri_b = tri_b + sheen * 1.15
+                    }
+                    if is_lamp {
+                        tri_r = 1.35; tri_g = 1.05; tri_b = 0.52
+                    }
+                    let r_u32 = strata.render.aces_srgb_lookup(tonemap_lut, tri_r).to_u32()
+                    let g_u32 = strata.render.aces_srgb_lookup(tonemap_lut, tri_g).to_u32()
+                    let b_u32 = strata.render.aces_srgb_lookup(tonemap_lut, tri_b).to_u32()
+                    let color = (r_u32 << 16u32) | (g_u32 << 8u32) | b_u32
+
+                    let py = ys
+                    while py <= ye {
+                        let w0 = w0_row
+                        let w1 = w1_row
+                        let depth = d_row
+                        let row_off = py * width
+                        let entered = false
+                        let px = xs
+                        while px <= xe {
+                            if w0 >= 0.0 && w1 >= 0.0 && (w0 + w1) <= 1.0 {
+                                entered = true
+                                let idx = row_off + px
+                                if depth > zbuf[idx] {
+                                    zbuf[idx] = depth
+                                    fb[idx] = color
+                                }
+                            } else if entered {
+                                // Convex triangle: exited span, skip remaining pixels on this row!
+                                break
+                            }
+                            w0 = w0 + dw0_dx
+                            w1 = w1 + dw1_dx
+                            depth = depth + dd_dx
+                            px = px + 1u64
+                        }
+                        w0_row = w0_row + dw0_dy
+                        w1_row = w1_row + dw1_dy
+                        d_row = d_row + dd_dy
+                        py = py + 1u64
+                    }
+                }
+            }
+        }
+        ti = ti + 1u64
+    }
+
+    strata.render.encode_png_packed(width, height, fb)
+}
+
+test "city builds rich multi-material downtown map" {
+    let tris = build_city()
+    assert tris.len() > 1500u64
+    let obj = export_city_obj()
+    assert obj.contains("o strata_city")
+    assert obj.contains("usemtl glass_tower")
+    assert obj.contains("usemtl asphalt")
+    assert obj.contains("usemtl helipad_yellow")
+}

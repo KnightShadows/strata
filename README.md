@@ -18,16 +18,30 @@
 
 This project is an updated version in pure Blood of [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta).
 
-**Current status (`0.1.3`):** `strata` currently generates four built-in smooth revolved shapes (`cup`, `vase`, `pawn`, `bowl`), a `box`, and a multi-material miniature `village` diorama directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders PNG previews using its own Z-buffer software renderer ([`src/render.blood`](src/render.blood)). Mesh import, custom user profiles, and CSG booleans are not yet implemented.
+**Current status (`0.1.4`):** `strata` generates four built-in smooth revolved shapes (`cup`, `vase`, `pawn`, `bowl`), a `box`, and a multi-material realistic 3D game `city` map directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders compressed PNG previews using its own Z-buffer software renderer and single-pass Fixed-Huffman RLE DEFLATE encoder ([`src/render.blood`](src/render.blood)). Mesh import, custom user profiles, and CSG booleans are not yet implemented.
 
-## 3D Village Map (Generated &amp; Rendered Natively in Pure Blood)
+## 3D Game City Map (Generated &amp; Rendered Natively in Pure Blood)
 
 <p align="center">
-  <img src="models/village_native.png" alt="strata 3D village map" width="560">
+  <img src="models/city_native.png" alt="strata realistic 3D game city map" width="680">
 </p>
 
-A complete miniature village generated &amp; rendered in **126 ms** directly by `strata.exe` ([`src/village.blood`](src/village.blood)): terrain slab, cobblestone crossroads, central circular plaza, tiered water fountain, 4 cottages/townhomes with pitched roofs, chimneys, doors &amp; warm windows, 8 layered pine trees, and 4 streetlamps.
-Files: [`village.obj`](models/village.obj) · [`village.mtl`](models/village.mtl) · [`village_native.png`](models/village_native.png)
+A complete **3×3 block, 25-building** modern downtown game map (`V=8526, F=12960`, `WT=ok, NM=0, B=0`) generated &amp; rendered natively at **`1200×800` in `39.13 ms` median** (`33.39 ms` min; `29.68 ms` excluding `9.46 ms` process startup) by `strata.exe` ([`src/city.blood`](src/city.blood)): 4 intersecting multi-lane asphalt avenues with zebra crosswalks &amp; dashed lane markings, 9 raised concrete sidewalk blocks, glass curtain-wall skyscrapers with spires &amp; rooftop mechanicals, 2 helipad towers, brick &amp; limestone mid-rises, a central city park with monument &amp; 6 trees, 12 street cars, and 16 streetlights.
+Files: [`city.obj`](models/city.obj) · [`city.mtl`](models/city.mtl) · [`city_native.png`](models/city_native.png) (`280 KB`)
+
+## Benchmark (`strata` vs `sculta`)
+
+Direct process benchmark (7 runs, `ProcessStartInfo`, no shell wrapper) on the exact same 25-building city (`V=8526, F=12960`) at matching ~960k pixel counts:
+
+| Metric | **Strata** (`strata.exe`, pure Blood) | **Sculta** (`sculta.exe`, Rust) | Comparison |
+| --- | :---: | :---: | :---: |
+| **Resolution** | `1200×800` (`960,000 px`) | `980×980` (`960,400 px`) | Matched (~0.04%) |
+| **Wall-clock (min)** | **`33.39 ms`** | `64.08 ms` | **Strata `1.92×` faster** |
+| **Wall-clock (median)** | **`39.13 ms`** | `65.47 ms` | **Strata `1.67×` faster** |
+| **Output PNG size** | **`286,937 B`** (`280 KB`) | `334,223 B` (`326 KB`) | **Strata `1.16×` smaller** |
+| **Binary size** | **`306,688 B`** (`299 KB`) | `8,776,192 B` (`8.37 MB`) | **Strata `28.6×` smaller** |
+
+*Strata generates the city procedurally and renders 18-material shading with AO, glass sheen, and sky gradient; Sculta loads `models/city.obj` and renders a monochrome CAD isometric preview with edges.*
 
 ## Model Gallery (Generated &amp; Rendered by `strata.exe`)
 
@@ -75,14 +89,17 @@ cmd /c "echo vase_stl 96 | strata.exe > vase.stl"
 cmd /c "echo pawn_stl 96 | strata.exe > pawn.stl"
 cmd /c "echo bowl_stl 96 | strata.exe > bowl.stl"
 cmd /c "echo render_cup  | strata.exe > cup.png"
+cmd /c "echo city        | strata.exe > city.obj"
+cmd /c "echo city_mtl    | strata.exe > city.mtl"
+cmd /c "echo render_city | strata.exe > city.png"
 ```
 
 Valid segment counts for `cup`, `vase`, `pawn`, `bowl` (and `*_stl`) are integers in `8..=512`. Unknown commands, non-numeric segment counts, and out-of-range counts return an error message and exit with status `1`.
 
 ## Layout
 
-- `package.blood` + `src/` — Unified pure-Blood `strata` package (`math.blood`, `primitives.blood`, `export.blood`, `render.blood`, `main.blood`)
-- `models/` — Native `strata.exe`-generated `.obj`, `.stl` (`solid strata_*`), `.mtl`, and `.png` renders (`cup`, `vase`, `pawn`, `bowl`)
+- `package.blood` + `src/` — Unified pure-Blood `strata` package (`math.blood`, `primitives.blood`, `export.blood`, `city.blood`, `render.blood`, `main.blood`)
+- `models/` — Native `strata.exe`-generated `.obj`, `.stl` (`solid strata_*`), `.mtl`, and compressed `.png` renders (`city`, `cup`, `vase`, `pawn`, `bowl`)
 - `blood/strata_*` — 30 standalone `BloodPort` scaffolding/contract units (not yet linked into `src/`; currently use seed cases awaiting real oracle differential recording)
 - `docs/PORTING.md` — Porting status matrix
 - `.github/workflows/ci.yml` & `release.yml` — Push/PR verification and multi-platform release workflows
