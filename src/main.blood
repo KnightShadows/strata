@@ -1,0 +1,48 @@
+// Unified strata CLI entrypoint (pure Blood).
+namespace strata
+
+pub const VERSION: str = "0.2.0"
+
+fn help_text() -> str {
+    "strata $VERSION — pure Blood 3D modeling engine\n\nCommands (stdin):\n  cup [segs]         Emit watertight revolved 3D cup OBJ (default 48)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  version            Print version\n  help               Print this help\n"
+}
+
+pub fn dispatch(input: str) -> str {
+    let t = input.trim().lower()
+    if t.is_empty() || t == "help" { return help_text() }
+    if t == "version" { return "strata $VERSION (pure Blood)\n" }
+    if t == "box" || t == "box_obj" { return strata.export.export_box_obj(4.0, 2.0, 0.4) }
+    if t == "box_stl" { return strata.export.export_box_stl(4.0, 2.0, 0.4) }
+    if t == "cup" || t == "cup_obj" { return strata.export.export_cup_obj(48u64) }
+    if t.starts_with("cup ") {
+        let rest = t[4..t.len()].trim()
+        let segs = try { std.num.parse_u64(rest)? } catch {
+            std.Malformed { .. } => 48u64,
+            std.Overflow { .. } => 48u64,
+        }
+        return strata.export.export_cup_obj(segs)
+    }
+    "unknown command '$t' (try: cup [segs], box, box_stl, version, help)\n"
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = dispatch(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "dispatch handles parameterized cup and version" {
+    assert dispatch("version").contains("0.2.0")
+    assert dispatch("cup 24").starts_with("# strata 3D Cup")
+    assert dispatch("box").contains("v -2.0 -1.0 -0.2")
+    assert dispatch("box_stl").contains("solid strata_box")
+}

@@ -1,0 +1,133 @@
+// Unified watertight 3D primitives for strata (single source of truth, imports strata.math).
+namespace strata.primitives
+
+pub struct QuadFace {
+    pub v0: u64,
+    pub v1: u64,
+    pub v2: u64,
+    pub v3: u64,
+    pub tag: str,
+}
+
+pub struct ProfilePt {
+    pub r: f64,
+    pub z: f64,
+}
+
+pub struct BoxMesh {
+    pub valid: bool,
+    pub verts: Vec<strata.math.Vec3>,
+    pub faces: Vec<QuadFace>,
+    pub volume: f64,
+    pub surface_area: f64,
+}
+
+pub fn make_box_mesh(sx: f64, sy: f64, sz: f64) -> BoxMesh {
+    let verts = Vec.new<strata.math.Vec3>()
+    let faces = Vec.new<QuadFace>()
+    if sx <= 0.000000001 || sy <= 0.000000001 || sz <= 0.000000001 {
+        return BoxMesh { valid: false, verts: verts, faces: faces, volume: 0.0, surface_area: 0.0 }
+    }
+    let hx = sx * 0.5
+    let hy = sy * 0.5
+    let hz = sz * 0.5
+    let mx = 0.0 - hx
+    let my = 0.0 - hy
+    let mz = 0.0 - hz
+    verts.push(strata.math.vec3_new(mx, my, mz))
+    verts.push(strata.math.vec3_new(hx, my, mz))
+    verts.push(strata.math.vec3_new(hx, hy, mz))
+    verts.push(strata.math.vec3_new(mx, hy, mz))
+    verts.push(strata.math.vec3_new(mx, my, hz))
+    verts.push(strata.math.vec3_new(hx, my, hz))
+    verts.push(strata.math.vec3_new(hx, hy, hz))
+    verts.push(strata.math.vec3_new(mx, hy, hz))
+    faces.push(QuadFace { v0: 4u64, v1: 5u64, v2: 6u64, v3: 7u64, tag: "top" })
+    faces.push(QuadFace { v0: 0u64, v1: 3u64, v2: 2u64, v3: 1u64, tag: "bottom" })
+    faces.push(QuadFace { v0: 0u64, v1: 1u64, v2: 5u64, v3: 4u64, tag: "front" })
+    faces.push(QuadFace { v0: 2u64, v1: 3u64, v2: 7u64, v3: 6u64, tag: "back" })
+    faces.push(QuadFace { v0: 3u64, v1: 0u64, v2: 4u64, v3: 7u64, tag: "left" })
+    faces.push(QuadFace { v0: 1u64, v1: 2u64, v2: 6u64, v3: 5u64, tag: "right" })
+    BoxMesh {
+        valid: true,
+        verts: verts,
+        faces: faces,
+        volume: sx * sy * sz,
+        surface_area: 2.0 * (sx * sy + sy * sz + sz * sx),
+    }
+}
+
+pub fn quad_signed_volume(verts: Vec<strata.math.Vec3>, faces: Vec<QuadFace>) -> f64 {
+    let vol6: f64 = 0.0
+    let i: u64 = 0u64
+    while i < faces.len() {
+        let f = faces[i]
+        let a = verts[f.v0]
+        let b = verts[f.v1]
+        let c = verts[f.v2]
+        let d = verts[f.v3]
+        let t1 = a.x * (b.y * c.z - b.z * c.y)
+            - a.y * (b.x * c.z - b.z * c.x)
+            + a.z * (b.x * c.y - b.y * c.x)
+        let t2 = a.x * (c.y * d.z - c.z * d.y)
+            - a.y * (c.x * d.z - c.z * d.x)
+            + a.z * (c.x * d.y - c.y * d.x)
+        vol6 = vol6 + t1 + t2
+        i = i + 1u64
+    }
+    vol6 / 6.0
+}
+
+pub fn default_cup_profile() -> Vec<ProfilePt> {
+    let profile = Vec.new<ProfilePt>()
+    profile.push(ProfilePt { r: 0.34, z: 0.0 })
+    profile.push(ProfilePt { r: 0.37, z: 0.04 })
+    profile.push(ProfilePt { r: 0.40, z: 0.20 })
+    profile.push(ProfilePt { r: 0.42, z: 0.55 })
+    profile.push(ProfilePt { r: 0.44, z: 0.86 })
+    profile.push(ProfilePt { r: 0.435, z: 0.90 })
+    profile.push(ProfilePt { r: 0.415, z: 0.915 })
+    profile.push(ProfilePt { r: 0.395, z: 0.90 })
+    profile.push(ProfilePt { r: 0.38, z: 0.84 })
+    profile.push(ProfilePt { r: 0.355, z: 0.45 })
+    profile.push(ProfilePt { r: 0.315, z: 0.12 })
+    profile.push(ProfilePt { r: 0.285, z: 0.08 })
+    profile
+}
+
+// Revolved unit-circle test helper verifying zero drift over high segment counts (e.g., 512+).
+pub fn max_unit_circle_drift(segs: u64) -> f64 {
+    let dtheta = strata.math.TWO_PI / segs.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let cx = 1.0
+    let sy = 0.0
+    let max_err: f64 = 0.0
+    let i: u64 = 0u64
+    while i < segs {
+        let r2 = cx * cx + sy * sy
+        let err = strata.math.abs_f64(r2 - 1.0)
+        if err > max_err { max_err = err }
+        let ncx = cx * cd - sy * sd
+        let nsy = sy * cd + cx * sd
+        cx = ncx
+        sy = nsy
+        // Periodic sqrt-free Newton re-normalization every 32 steps.
+        if (i & 31u64) == 31u64 {
+            let s = strata.math.renorm_unit_pair_scale(cx, sy)
+            cx = cx * s
+            sy = sy * s
+        }
+        i = i + 1u64
+    }
+    max_err
+}
+
+test "make_box_mesh exact volume and zero recurrence drift at 512 segs" {
+    let m = make_box_mesh(4.0, 2.0, 0.4)
+    assert m.valid
+    assert m.verts.len() == 8u64 && m.faces.len() == 6u64
+    let sv = quad_signed_volume(m.verts, m.faces)
+    assert strata.math.abs_f64(sv - 3.2) < 0.000000001
+    assert max_unit_circle_drift(512u64) < 0.000000001
+}

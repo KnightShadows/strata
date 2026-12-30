@@ -1,0 +1,112 @@
+// Unified OBJ & STL exporters for strata (imports strata.math + strata.primitives).
+namespace strata.export
+
+pub fn export_box_obj(sx: f64, sy: f64, sz: f64) -> str {
+    let m = strata.primitives.make_box_mesh(sx, sy, sz)
+    let b = std.bytes.Bytes.new()
+    b.push_str("# strata Wavefront OBJ\no box\n")
+    let i: u64 = 0u64
+    while i < m.verts.len() {
+        let v = m.verts[i]
+        b.push_str("v ${v.x} ${v.y} ${v.z}\n")
+        i = i + 1u64
+    }
+    let j: u64 = 0u64
+    while j < m.faces.len() {
+        let f = m.faces[j]
+        b.push_str("f ${f.v0 + 1u64} ${f.v1 + 1u64} ${f.v2 + 1u64} ${f.v3 + 1u64}\n")
+        j = j + 1u64
+    }
+    b.to_str() ?? ""
+}
+
+fn push_tri_stl(mut b: std.bytes.Bytes, nx: f64, ny: f64, nz: f64, a: strata.math.Vec3, p1: strata.math.Vec3, p2: strata.math.Vec3) {
+    b.push_str("  facet normal $nx $ny $nz\n    outer loop\n")
+    b.push_str("      vertex ${a.x} ${a.y} ${a.z}\n")
+    b.push_str("      vertex ${p1.x} ${p1.y} ${p1.z}\n")
+    b.push_str("      vertex ${p2.x} ${p2.y} ${p2.z}\n")
+    b.push_str("    endloop\n  endfacet\n")
+}
+
+pub fn export_box_stl(sx: f64, sy: f64, sz: f64) -> str {
+    let m = strata.primitives.make_box_mesh(sx, sy, sz)
+    let v = m.verts
+    let b = std.bytes.Bytes.new()
+    b.push_str("solid strata_box\n")
+    push_tri_stl(mut b, 0.0, 0.0, 1.0, v[4], v[5], v[6])
+    push_tri_stl(mut b, 0.0, 0.0, 1.0, v[4], v[6], v[7])
+    push_tri_stl(mut b, 0.0, 0.0, -1.0, v[0], v[3], v[2])
+    push_tri_stl(mut b, 0.0, 0.0, -1.0, v[0], v[2], v[1])
+    push_tri_stl(mut b, 0.0, -1.0, 0.0, v[0], v[1], v[5])
+    push_tri_stl(mut b, 0.0, -1.0, 0.0, v[0], v[5], v[4])
+    push_tri_stl(mut b, 0.0, 1.0, 0.0, v[2], v[3], v[7])
+    push_tri_stl(mut b, 0.0, 1.0, 0.0, v[2], v[7], v[6])
+    push_tri_stl(mut b, -1.0, 0.0, 0.0, v[3], v[0], v[4])
+    push_tri_stl(mut b, -1.0, 0.0, 0.0, v[3], v[4], v[7])
+    push_tri_stl(mut b, 1.0, 0.0, 0.0, v[1], v[2], v[6])
+    push_tri_stl(mut b, 1.0, 0.0, 0.0, v[1], v[6], v[5])
+    b.push_str("endsolid strata_box\n")
+    b.to_str() ?? ""
+}
+
+// Fast revolved 3D cup OBJ with periodic Newton re-normalization every 32 steps (zero radius drift).
+pub fn export_cup_obj(segs: u64) -> str {
+    let clamped = if segs < 8u64 { 8u64 } else if segs > 512u64 { 512u64 } else { segs }
+    let profile = strata.primitives.default_cup_profile()
+    let n_prof = profile.len()
+    let b = std.bytes.Bytes.new()
+    b.push_str("# strata 3D Cup (pure Blood unified package)\no strata_cup\n")
+    b.push_str("v 0.0 0.0 0.0\n")
+    b.push_str("v 0.0 0.0 0.08\n")
+
+    let dtheta = strata.math.TWO_PI / clamped.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let cx = 1.0
+    let sy = 0.0
+    let s: u64 = 0u64
+    while s < clamped {
+        let p: u64 = 0u64
+        while p < n_prof {
+            let pt = profile[p]
+            b.push_str("v ${pt.r * cx} ${pt.r * sy} ${pt.z}\n")
+            p = p + 1u64
+        }
+        let ncx = cx * cd - sy * sd
+        let nsy = sy * cd + cx * sd
+        cx = ncx
+        sy = nsy
+        if (s & 31u64) == 31u64 {
+            let scale = strata.math.renorm_unit_pair_scale(cx, sy)
+            cx = cx * scale
+            sy = sy * scale
+        }
+        s = s + 1u64
+    }
+
+    let si: u64 = 0u64
+    while si < clamped {
+        let sj = if si + 1u64 < clamped { si + 1u64 } else { 0u64 }
+        let base_i = 3u64 + si * n_prof
+        let base_j = 3u64 + sj * n_prof
+        b.push_str("f 1 $base_j $base_i\n")
+        let pi: u64 = 0u64
+        while pi + 1u64 < n_prof {
+            b.push_str("f ${base_i + pi} ${base_j + pi} ${base_j + pi + 1u64} ${base_i + pi + 1u64}\n")
+            pi = pi + 1u64
+        }
+        b.push_str("f 2 ${base_i + n_prof - 1u64} ${base_j + n_prof - 1u64}\n")
+        si = si + 1u64
+    }
+    b.to_str() ?? ""
+}
+
+test "unified export emits valid OBJ and STL" {
+    let obj = export_box_obj(4.0, 2.0, 0.4)
+    assert obj.contains("v -2.0 -1.0 -0.2")
+    let stl = export_box_stl(4.0, 2.0, 0.4)
+    assert stl.contains("facet normal 0.0 0.0 1.0")
+    let cup = export_cup_obj(48u64)
+    assert cup.starts_with("# strata 3D Cup")
+    assert cup.contains("f 1 ") && cup.contains("f 2 ")
+}

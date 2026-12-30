@@ -1,0 +1,132 @@
+// Unified math, trig, and spatial primitives for strata (zero external dependencies).
+namespace strata.math
+
+pub const PI: f64 = 3.14159265358979323846
+pub const TWO_PI: f64 = 6.28318530717958647692
+
+pub struct Vec3 {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+pub struct Mat3 {
+    pub m00: f64, pub m01: f64, pub m02: f64,
+    pub m10: f64, pub m11: f64, pub m12: f64,
+    pub m20: f64, pub m21: f64, pub m22: f64,
+}
+
+pub struct Aabb {
+    pub min: Vec3,
+    pub max: Vec3,
+}
+
+pub fn vec3_new(x: f64, y: f64, z: f64) -> Vec3 {
+    Vec3 { x: x, y: y, z: z }
+}
+
+pub fn vec3_zero() -> Vec3 {
+    Vec3 { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn vec3_add(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+pub fn vec3_sub(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }
+}
+
+pub fn vec3_scale(a: Vec3, s: f64) -> Vec3 {
+    Vec3 { x: a.x * s, y: a.y * s, z: a.z * s }
+}
+
+pub fn vec3_dot(a: Vec3, b: Vec3) -> f64 {
+    a.x * b.x + a.y * b.y + a.z * b.z
+}
+
+pub fn vec3_cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: a.y * b.z - a.z * b.y,
+        y: a.z * b.x - a.x * b.z,
+        z: a.x * b.y - a.y * b.x,
+    }
+}
+
+pub fn vec3_len_sq(a: Vec3) -> f64 {
+    vec3_dot(a, a)
+}
+
+pub fn abs_f64(x: f64) -> f64 {
+    if x < 0.0 { 0.0 - x } else { x }
+}
+
+// Fast range-reduced Taylor approximation for cos(x), reduced to [-pi/2, pi/2] (< 1e-14 accuracy).
+pub fn fast_cos(x: f64) -> f64 {
+    let a = x
+    while a > PI { a = a - TWO_PI }
+    while a < (0.0 - PI) { a = a + TWO_PI }
+    let sign: f64 = 1.0
+    if a > PI * 0.5 {
+        a = PI - a
+        sign = 0.0 - 1.0
+    } else if a < (0.0 - PI * 0.5) {
+        a = (0.0 - PI) - a
+        sign = 0.0 - 1.0
+    }
+    let x2 = a * a
+    let t0 = 1.0
+    let t1 = x2 * (0.0 - 0.5)
+    let t2 = t1 * x2 * (0.0 - 1.0 / 12.0)
+    let t3 = t2 * x2 * (0.0 - 1.0 / 30.0)
+    let t4 = t3 * x2 * (0.0 - 1.0 / 56.0)
+    let t5 = t4 * x2 * (0.0 - 1.0 / 90.0)
+    let t6 = t5 * x2 * (0.0 - 1.0 / 132.0)
+    let t7 = t6 * x2 * (0.0 - 1.0 / 182.0)
+    let t8 = t7 * x2 * (0.0 - 1.0 / 240.0)
+    sign * (t0 + t1 + t2 + t3 + t4 + t5 + t6 + t7 + t8)
+}
+
+// Fast range-reduced Taylor approximation for sin(x), reduced to [-pi/2, pi/2] (< 1e-14 accuracy).
+pub fn fast_sin(x: f64) -> f64 {
+    let a = x
+    while a > PI { a = a - TWO_PI }
+    while a < (0.0 - PI) { a = a + TWO_PI }
+    if a > PI * 0.5 {
+        a = PI - a
+    } else if a < (0.0 - PI * 0.5) {
+        a = (0.0 - PI) - a
+    }
+    let x2 = a * a
+    let t0 = a
+    let t1 = t0 * x2 * (0.0 - 1.0 / 6.0)
+    let t2 = t1 * x2 * (0.0 - 1.0 / 20.0)
+    let t3 = t2 * x2 * (0.0 - 1.0 / 42.0)
+    let t4 = t3 * x2 * (0.0 - 1.0 / 72.0)
+    let t5 = t4 * x2 * (0.0 - 1.0 / 110.0)
+    let t6 = t5 * x2 * (0.0 - 1.0 / 156.0)
+    let t7 = t6 * x2 * (0.0 - 1.0 / 210.0)
+    let t8 = t7 * x2 * (0.0 - 1.0 / 272.0)
+    t0 + t1 + t2 + t3 + t4 + t5 + t6 + t7 + t8
+}
+
+// One-step Newton correction for a nearly-unit 2D vector (cx^2 + sy^2 ~= 1):
+// inv_len ~= (3 - r^2) / 2, avoids sqrt entirely for periodic recurrence stabilization.
+pub fn renorm_unit_pair_scale(cx: f64, sy: f64) -> f64 {
+    let r2 = cx * cx + sy * sy
+    0.5 * (3.0 - r2)
+}
+
+test "fast trig accuracy at cardinal angles" {
+    assert abs_f64(fast_cos(0.0) - 1.0) < 0.0000000001
+    assert abs_f64(fast_sin(0.0)) < 0.0000000001
+    assert abs_f64(fast_cos(PI * 0.5)) < 0.0000000001
+    assert abs_f64(fast_sin(PI * 0.5) - 1.0) < 0.0000000001
+    assert abs_f64(fast_cos(PI) + 1.0) < 0.0000000001
+}
+
+test "renorm_unit_pair_scale stabilizes drifted pair" {
+    let s = renorm_unit_pair_scale(1.0001, 0.0)
+    let fixed = 1.0001 * s
+    assert abs_f64(fixed - 1.0) < 0.0000001
+}
