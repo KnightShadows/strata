@@ -43,6 +43,14 @@ Every `.obj`, `.stl`, `.mtl`, and `_native.png` below is generated **directly by
 | ![strata pawn native render](models/pawn_native.png) | ![strata bowl native render](models/bowl_native.png) |
 | `V=6146 F=6240 WT=ok vol=0.103` · [`pawn.obj`](models/pawn.obj) · [`pawn.stl`](models/pawn.stl) | `V=4994 F=5088 WT=ok vol=0.088` · [`bowl.obj`](models/bowl.obj) · [`bowl.stl`](models/bowl.stl) |
 
+## Install
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/KnightShadows/strata/main/scripts/install.ps1 | iex
+```
+
 ## Quick Start
 
 ```powershell
