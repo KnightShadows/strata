@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="strata — 3D engine in pure Blood" width="320">
+  <img src="assets/logo.png" alt="strata — 3D engine in pure Blood" width="200">
 </p>
 
 <p align="center">
