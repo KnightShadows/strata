@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="strata logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141418"/>
+      <stop offset="100%" stop-color="#0b0b0e"/>
+    </linearGradient>
+    <linearGradient id="topLayer" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ef3b4a"/>
+      <stop offset="100%" stop-color="#b80f20"/>
+    </linearGradient>
+    <linearGradient id="midLayer" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#c41224"/>
+      <stop offset="100%" stop-color="#870a18"/>
+    </linearGradient>
+    <linearGradient id="botLayer" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2e313a"/>
+      <stop offset="100%" stop-color="#191b22"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark emblem -->
+  <rect x="12" y="12" width="216" height="216" rx="44" fill="url(#bg)" stroke="#262830" stroke-width="2"/>
+
+  <!-- Subtle precision grid crosshairs -->
+  <line x1="120" y1="38" x2="120" y2="202" stroke="#22242c" stroke-width="1"/>
+  <line x1="38" y1="120" x2="202" y2="120" stroke="#22242c" stroke-width="1"/>
+
+  <!-- Bottom stratum (slate foundation) -->
+  <polygon points="120,118 184,151 120,184 56,151" fill="url(#botLayer)" stroke="#484d5b" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="56,151 120,184 120,196 56,163" fill="#13151a"/>
+  <polygon points="184,151 120,184 120,196 184,163" fill="#232630"/>
+
+  <!-- Middle stratum (deep crimson) -->
+  <polygon points="120,84 184,117 120,150 56,117" fill="url(#midLayer)" stroke="#e03a49" stroke-width="1.2" stroke-linejoin="round"/>
+  <polygon points="56,117 120,150 120,162 56,129" fill="#6b0812"/>
+  <polygon points="184,117 120,150 120,162 184,129" fill="#9c0e1d"/>
+
+  <!-- Top stratum (bright Blood red crown) -->
+  <polygon points="120,48 184,81 120,114 56,81" fill="url(#topLayer)" stroke="#ff7a85" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="56,81 120,114 120,126 56,93" fill="#8f0d1b"/>
+  <polygon points="184,81 120,114 120,126 184,93" fill="#d1192b"/>
+
+  <!-- Top facet geometric highlight -->
+  <polygon points="120,58 164,81 120,104 76,81" fill="none" stroke="#ffd2d6" stroke-opacity="0.45" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="120" cy="81" r="4" fill="#fff1f2"/>
+</svg>
