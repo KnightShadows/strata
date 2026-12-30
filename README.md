@@ -1,8 +1,6 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="strata logo" width="140">
+  <img src="assets/logo.svg" alt="strata — 3D engine in pure Blood" width="460">
 </p>
-
-<h1 align="center">strata</h1>
 
 This project is an updated version in pure Blood of [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta).
 
