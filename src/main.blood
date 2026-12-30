@@ -30,7 +30,26 @@ fn parse_segs_strict(s: str) -> u64 fails { ArgError } {
 }
 
 fn help_text() -> str {
-    "strata $VERSION — pure Blood procedural 3D shape generator & software renderer\n\nCommands (stdin):\n  cup [segs]         Emit smooth watertight cup OBJ ($MIN_SEGS..=$MAX_SEGS, default 48)\n  vase [segs]        Emit smooth watertight vase OBJ (default 64)\n  pawn [segs]        Emit smooth watertight chess pawn OBJ (default 48)\n  bowl [segs]        Emit smooth watertight ceramic bowl OBJ (default 64)\n  cup_stl [segs]     Emit watertight cup ASCII STL (default 48)\n  vase_stl [segs]    Emit watertight vase ASCII STL (default 64)\n  pawn_stl [segs]    Emit watertight pawn ASCII STL (default 48)\n  bowl_stl [segs]    Emit watertight bowl ASCII STL (default 64)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  mtl                Emit PBR material library (strata.mtl)\n  city               Emit realistic 3D game city OBJ (multi-material)\n  city_mtl           Emit city PBR material library (city.mtl)\n  render_cup [segs]  Render 384x384 PNG to stdout (default 72)\n  render_vase [segs] Render 384x384 PNG to stdout (default 72)\n  render_pawn [segs] Render 384x384 PNG to stdout (default 72)\n  render_bowl [segs] Render 384x384 PNG to stdout (default 72)\n  render_city        Render 1200x800 game city PNG to stdout\n  version            Print version\n  help               Print this help\n"
+    "strata $VERSION — pure Blood procedural 3D object library & software renderer\n\nCatalog (220 distinct objects: cups, glasses, bottles, bowls, plates, vases, chess, CAD):\n  list               List all 220 catalog objects (name, category, material)\n  count              Print catalog object count\n  obj <name> [segs]  Emit smooth watertight OBJ for any catalog object (default 48)\n  stl <name> [segs]  Emit watertight ASCII STL for any catalog object (default 48)\n  render <name> [segs] Render 384x384 PNG preview for any catalog object (default 72)\n  <name> [segs]      Shorthand: emit OBJ directly (e.g. 'wine_glass 64')\n\nBuilt-in shortcuts:\n  cup / vase / pawn / bowl [segs]        Emit OBJ\n  cup_stl / vase_stl / pawn_stl / bowl_stl [segs]  Emit ASCII STL\n  box / box_stl      Emit watertight 4x2x0.4 box OBJ / STL\n  mtl                Emit PBR material library (strata.mtl)\n  city / city_mtl    Emit 235-object 3D game city OBJ / MTL\n  render_cup / render_vase / render_pawn / render_bowl [segs]  Render 384x384 PNG\n  render_city        Render 1200x800 game city PNG to stdout\n  version            Print version\n  help               Print this help\n"
+}
+
+fn parse_name_and_segs(arg: str, default_segs: u64) -> (str, u64) fails { ArgError } {
+    let trimmed = arg.trim()
+    if trimmed.is_empty() {
+        fail ArgError { message: "missing object name (run 'list' to see all 220 objects)" }
+    }
+    let has_space = try {
+        let p = trimmed.find(" ")?
+        p
+    } catch {
+        std.NotFound { .. } => 999999u64,
+    }
+    if has_space == 999999u64 {
+        return (trimmed, default_segs)
+    }
+    let name = trimmed[0..has_space].trim()
+    let segs = parse_segs_strict(trimmed[has_space + 1u64..trimmed.len()])?
+    (name, segs)
 }
 
 fn ok_res(s: str) -> CmdResult { CmdResult { ok: true, output: s.clone() } }
@@ -40,6 +59,8 @@ pub fn dispatch_result(input: str) -> CmdResult {
     let t = input.trim().lower()
     if t.is_empty() || t == "help" { return ok_res(help_text()) }
     if t == "version" { return ok_res("strata $VERSION (pure Blood)\n") }
+    if t == "list" || t == "catalog" { return ok_res(strata.catalog.list_objects()) }
+    if t == "count" { return ok_res("${strata.catalog.count_objects()}\n") }
     if t == "mtl" { return ok_res(strata.export.export_materials_mtl()) }
     if t == "city_mtl" { return ok_res(strata.city.export_city_mtl()) }
     if t == "city_obj" || t == "city" { return ok_res(strata.city.export_city_obj()) }
@@ -96,6 +117,43 @@ pub fn dispatch_result(input: str) -> CmdResult {
         }
     }
 
+    if t.starts_with("obj ") {
+        let (name, segs) = try { parse_name_and_segs(t[4..t.len()], 48u64)? } catch { ArgError { message: m } => return err_res(m) }
+        return match strata.catalog.export_catalog_obj(name, segs) {
+            .Some(s) => ok_res(s),
+            .None => err_res("unknown object '$name' (run 'list' to see all 220 objects)"),
+        }
+    }
+    if t.starts_with("stl ") {
+        let (name, segs) = try { parse_name_and_segs(t[4..t.len()], 48u64)? } catch { ArgError { message: m } => return err_res(m) }
+        return match strata.catalog.export_catalog_stl(name, segs) {
+            .Some(s) => ok_res(s),
+            .None => err_res("unknown object '$name' (run 'list' to see all 220 objects)"),
+        }
+    }
+
+    // Direct shorthand: e.g. 'wine_glass' or 'coffee_mug 64'
+    match strata.catalog.export_catalog_obj(t, 48u64) {
+        .Some(s) => return ok_res(s),
+        .None => (),
+    }
+    let sp_pos = try {
+        let p = t.find(" ")?
+        p
+    } catch {
+        std.NotFound { .. } => 999999u64,
+    }
+    if sp_pos != 999999u64 {
+        let maybe_name = t[0..sp_pos].trim()
+        if strata.catalog.find_item(maybe_name).is_some() {
+            let segs = try { parse_segs_strict(t[sp_pos + 1u64..t.len()])? } catch { ArgError { message: m } => return err_res(m) }
+            match strata.catalog.export_catalog_obj(maybe_name, segs) {
+                .Some(s) => return ok_res(s),
+                .None => (),
+            }
+        }
+    }
+
     err_res("unknown command '$t' (run 'help' for usage)")
 }
 
@@ -147,6 +205,17 @@ fn handle_render_cmd(input: str) -> Option<u8> needs { std.sys.Stdio } {
     if input.starts_with("render_bowl ") {
         let segs = try { parse_segs_strict(input[12..input.len()])? } catch { ArgError { message: m } => return .Some(write_err_and_fail(m)) }
         return .Some(write_render(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), segs, 0.0, 0.065))
+    }
+    if input.starts_with("render ") {
+        let (name, segs) = try { parse_name_and_segs(input[7..input.len()], 72u64)? } catch { ArgError { message: m } => return .Some(write_err_and_fail(m)) }
+        match strata.catalog.render_catalog_png(name, segs) {
+            .Some(png) => {
+                let pb = std.bytes.Bytes.from_vec(move png)
+                let ok = try { std.sys.Stdio.write_out(pb.view_of())?; true } catch { std.sys.IoError { .. } => false }
+                return .Some(if ok { 0u8 } else { 1u8 })
+            },
+            .None => return .Some(write_err_and_fail("unknown object '$name' (run 'list' to see all 220 objects)")),
+        }
     }
     .None
 }

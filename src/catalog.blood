@@ -1,0 +1,481 @@
+// Pure-Blood catalog of 220 distinct procedural 3D objects (cups, glasses, bottles, bowls,
+// plates, cookware, chess pieces, vases, columns, pulleys, nozzles, knobs, lamps, and more).
+// Every object is generated parametrically with exact unit normals and watertight seam welding.
+namespace strata.catalog
+
+pub struct CatalogItem {
+    pub name: str,
+    pub category: str,
+    pub material: str,
+    pub shape_kind: u8,
+    pub r_base: f64,
+    pub r_mid: f64,
+    pub r_top: f64,
+    pub height: f64,
+    pub wall: f64,
+}
+
+fn mat_for_name(material: str) -> strata.render.RenderMat {
+    if material == "brushed_brass" { return strata.render.mat_brushed_brass() }
+    if material == "matte_terracotta" { return strata.render.mat_terracotta() }
+    if material == "slate_stoneware" { return strata.render.mat_slate_stoneware() }
+    strata.render.mat_porcelain()
+}
+
+// --- Parametric watertight profile builders ---
+// shape_kind:
+//  0 = hollow cup/glass/mug/tumbler (flat base, curved outer wall, rolled lip, inner cavity)
+//  1 = stemmed glass/goblet/chalice/trophy (foot, slender stem, bowl cavity)
+//  2 = bottle/flask/decanter/vase (belly, shoulder, narrow neck, flared lip, cavity)
+//  3 = bowl/mortar/planter/pot (wide curved cavity)
+//  4 = plate/saucer/platter/disc (shallow flanged rim)
+//  5 = solid turned piece (chess, knob, finial, column, cone, cylinder, spool, pulley)
+//  6 = funnel/nozzle/reducer/bell (open tapered horn with wall thickness)
+//  7 = flanged pipe/bushing/washer/ring (thick walled collar)
+fn build_profile_for(item: CatalogItem) -> (Vec<strata.primitives.ProfilePt>, f64, f64) {
+    let p = Vec.new<strata.primitives.ProfilePt>()
+    let rb = item.r_base
+    let rm = item.r_mid
+    let rt = item.r_top
+    let h = item.height
+    let w = item.wall
+    let iw = if w < 0.015 { 0.015 } else { w }
+
+    if item.shape_kind == 0u8 {
+        // Hollow cup / glass / mug / tumbler / bucket
+        p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
+        p.push(strata.primitives.ProfilePt { r: rb + (rm - rb) * 0.35, z: h * 0.06 })
+        p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.45 })
+        p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.94 })
+        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.35, z: h })
+        p.push(strata.primitives.ProfilePt { r: rt - iw, z: h * 0.94 })
+        p.push(strata.primitives.ProfilePt { r: rm - iw, z: h * 0.45 })
+        let fl = if rb - iw > 0.03 { rb - iw } else { 0.03 }
+        p.push(strata.primitives.ProfilePt { r: fl, z: iw * 1.6 })
+        return (p, 0.0, iw * 1.6)
+    }
+    if item.shape_kind == 1u8 {
+        // Stemmed glass / goblet / flute / martini / chalice / trophy
+        let stem = if rb * 0.18 > 0.025 { rb * 0.18 } else { 0.025 }
+        p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
+        p.push(strata.primitives.ProfilePt { r: rb, z: h * 0.04 })
+        p.push(strata.primitives.ProfilePt { r: stem * 1.35, z: h * 0.10 })
+        p.push(strata.primitives.ProfilePt { r: stem, z: h * 0.42 })
+        p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.62 })
+        p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.95 })
+        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.35, z: h })
+        p.push(strata.primitives.ProfilePt { r: rt - iw, z: h * 0.95 })
+        let ib = if rm - iw > 0.03 { rm - iw } else { 0.03 }
+        p.push(strata.primitives.ProfilePt { r: ib, z: h * 0.63 })
+        p.push(strata.primitives.ProfilePt { r: stem * 1.15, z: h * 0.48 })
+        return (p, 0.0, h * 0.48)
+    }
+    if item.shape_kind == 2u8 {
+        // Bottle / carafe / decanter / vase / urn / flask
+        let neck = if rt * 0.62 > 0.05 { rt * 0.62 } else { 0.05 }
+        p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
+        p.push(strata.primitives.ProfilePt { r: rb * 1.04, z: h * 0.06 })
+        p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.38 })
+        p.push(strata.primitives.ProfilePt { r: rm * 0.88, z: h * 0.62 })
+        p.push(strata.primitives.ProfilePt { r: neck, z: h * 0.78 })
+        p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.96 })
+        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.4, z: h })
+        let ineck = if neck - iw > 0.025 { neck - iw } else { 0.025 }
+        p.push(strata.primitives.ProfilePt { r: ineck, z: h * 0.78 })
+        let irm = if rm - iw > 0.04 { rm - iw } else { 0.04 }
+        p.push(strata.primitives.ProfilePt { r: irm, z: h * 0.38 })
+        let ifl = if rb - iw > 0.03 { rb - iw } else { 0.03 }
+        p.push(strata.primitives.ProfilePt { r: ifl, z: iw * 1.6 })
+        return (p, 0.0, iw * 1.6)
+    }
+    if item.shape_kind == 3u8 {
+        // Bowl / mortar / planter / cauldron / basin
+        p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
+        p.push(strata.primitives.ProfilePt { r: rb + (rm - rb) * 0.45, z: h * 0.16 })
+        p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.58 })
+        p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.93 })
+        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.45, z: h })
+        p.push(strata.primitives.ProfilePt { r: rt - iw, z: h * 0.92 })
+        p.push(strata.primitives.ProfilePt { r: rm - iw, z: h * 0.56 })
+        let fl = if rb - iw > 0.04 { rb - iw } else { 0.04 }
+        p.push(strata.primitives.ProfilePt { r: fl, z: iw * 1.5 })
+        return (p, 0.0, iw * 1.5)
+    }
+    if item.shape_kind == 4u8 {
+        // Plate / saucer / platter / cake stand / lid
+        p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
+        p.push(strata.primitives.ProfilePt { r: rb + (rt - rb) * 0.55, z: h * 0.25 })
+        p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.85 })
+        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.4, z: h })
+        p.push(strata.primitives.ProfilePt { r: rb + (rt - rb) * 0.50, z: h * 0.52 })
+        p.push(strata.primitives.ProfilePt { r: rb * 0.82, z: h * 0.36 })
+        return (p, 0.0, h * 0.36)
+    }
+    if item.shape_kind == 5u8 {
+        // Solid turned object: chess, knob, column, pulley, spool, candle, finial, stopper
+        p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
+        p.push(strata.primitives.ProfilePt { r: rb, z: h * 0.12 })
+        p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.46 })
+        p.push(strata.primitives.ProfilePt { r: rm * 0.72 + rt * 0.28, z: h * 0.74 })
+        p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.94 })
+        p.push(strata.primitives.ProfilePt { r: if rt * 0.35 > 0.02 { rt * 0.35 } else { 0.02 }, z: h })
+        return (p, 0.0, h)
+    }
+    if item.shape_kind == 6u8 {
+        // Funnel / nozzle / bell / horn / lampshade
+        p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
+        p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.48 })
+        p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.96 })
+        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.5, z: h })
+        p.push(strata.primitives.ProfilePt { r: rt - iw, z: h * 0.95 })
+        p.push(strata.primitives.ProfilePt { r: rm - iw, z: h * 0.48 })
+        let fl = if rb - iw > 0.02 { rb - iw } else { 0.02 }
+        p.push(strata.primitives.ProfilePt { r: fl, z: iw })
+        return (p, 0.0, iw)
+    }
+    // shape_kind == 7: Flanged pipe / ring / collar / bushing / washer
+    p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
+    p.push(strata.primitives.ProfilePt { r: rb, z: h * 0.22 })
+    p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.24 })
+    p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.76 })
+    p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.78 })
+    p.push(strata.primitives.ProfilePt { r: rt, z: h })
+    let fl = if rm - iw > 0.04 { rm - iw } else { 0.04 }
+    p.push(strata.primitives.ProfilePt { r: fl, z: h })
+    p.push(strata.primitives.ProfilePt { r: fl, z: iw })
+    (p, 0.0, iw)
+}
+
+fn add(mut list: Vec<CatalogItem>, name: str, cat: str, mat: str, kind: u8, rb: f64, rm: f64, rt: f64, h: f64, w: f64) {
+    list.push(CatalogItem { name: name.clone(), category: cat.clone(), material: mat.clone(), shape_kind: kind, r_base: rb, r_mid: rm, r_top: rt, height: h, wall: w })
+}
+
+// Returns all 220 distinct procedural 3D objects in strata.
+pub fn catalog_items() -> Vec<CatalogItem> {
+    let c = Vec.new<CatalogItem>()
+
+    // 1. Cups, Glasses & Drinkware (40 objects)
+    add(mut c, "espresso_cup",       "drinkware", "glazed_porcelain", 0u8, 0.22, 0.26, 0.30, 0.42, 0.032)
+    add(mut c, "tea_cup",            "drinkware", "glazed_porcelain", 0u8, 0.28, 0.37, 0.42, 0.50, 0.030)
+    add(mut c, "coffee_mug",         "drinkware", "glazed_porcelain", 0u8, 0.34, 0.36, 0.37, 0.78, 0.038)
+    add(mut c, "latte_mug",          "drinkware", "glazed_porcelain", 0u8, 0.26, 0.38, 0.44, 0.74, 0.036)
+    add(mut c, "cappuccino_cup",     "drinkware", "glazed_porcelain", 0u8, 0.27, 0.39, 0.45, 0.54, 0.036)
+    add(mut c, "travel_mug",         "drinkware", "slate_stoneware",  0u8, 0.28, 0.34, 0.37, 1.05, 0.036)
+    add(mut c, "camp_mug",           "drinkware", "matte_terracotta", 0u8, 0.35, 0.36, 0.38, 0.68, 0.032)
+    add(mut c, "cup_flared",         "drinkware", "glazed_porcelain", 0u8, 0.28, 0.34, 0.46, 0.80, 0.032)
+    add(mut c, "cup_straight",       "drinkware", "glazed_porcelain", 0u8, 0.34, 0.34, 0.34, 0.86, 0.032)
+    add(mut c, "cup_tapered",        "drinkware", "glazed_porcelain", 0u8, 0.26, 0.33, 0.40, 0.84, 0.032)
+    add(mut c, "cup_footed",         "drinkware", "glazed_porcelain", 0u8, 0.30, 0.38, 0.42, 0.76, 0.032)
+    add(mut c, "cup_tulip",          "drinkware", "glazed_porcelain", 0u8, 0.25, 0.42, 0.34, 0.74, 0.030)
+    add(mut c, "cup_belly",          "drinkware", "slate_stoneware",  0u8, 0.28, 0.44, 0.35, 0.70, 0.034)
+    add(mut c, "cup_mini",           "drinkware", "glazed_porcelain", 0u8, 0.18, 0.22, 0.24, 0.34, 0.024)
+    add(mut c, "cup_tall",           "drinkware", "slate_stoneware",  0u8, 0.28, 0.30, 0.33, 1.12, 0.032)
+    add(mut c, "tumbler_glass",      "drinkware", "glazed_porcelain", 0u8, 0.28, 0.32, 0.36, 0.92, 0.024)
+    add(mut c, "highball_glass",     "drinkware", "glazed_porcelain", 0u8, 0.26, 0.29, 0.31, 1.28, 0.022)
+    add(mut c, "collins_glass",      "drinkware", "glazed_porcelain", 0u8, 0.25, 0.27, 0.28, 1.42, 0.022)
+    add(mut c, "lowball_glass",      "drinkware", "glazed_porcelain", 0u8, 0.34, 0.35, 0.37, 0.66, 0.028)
+    add(mut c, "whiskey_glass",      "drinkware", "glazed_porcelain", 0u8, 0.32, 0.37, 0.33, 0.72, 0.028)
+    add(mut c, "shot_glass",         "drinkware", "glazed_porcelain", 0u8, 0.17, 0.19, 0.22, 0.42, 0.024)
+    add(mut c, "beer_pint",          "drinkware", "glazed_porcelain", 0u8, 0.27, 0.35, 0.40, 1.24, 0.026)
+    add(mut c, "pilsner_glass",      "drinkware", "glazed_porcelain", 0u8, 0.24, 0.26, 0.36, 1.48, 0.022)
+    add(mut c, "wheat_beer_glass",   "drinkware", "glazed_porcelain", 0u8, 0.25, 0.38, 0.34, 1.44, 0.024)
+    add(mut c, "juice_glass",        "drinkware", "glazed_porcelain", 0u8, 0.26, 0.28, 0.31, 0.76, 0.022)
+    add(mut c, "water_glass",        "drinkware", "glazed_porcelain", 0u8, 0.27, 0.33, 0.35, 0.90, 0.022)
+    add(mut c, "milk_glass",         "drinkware", "glazed_porcelain", 0u8, 0.28, 0.31, 0.33, 1.00, 0.024)
+    add(mut c, "soda_glass",         "drinkware", "glazed_porcelain", 0u8, 0.24, 0.32, 0.35, 1.18, 0.022)
+    add(mut c, "wine_glass",         "drinkware", "glazed_porcelain", 1u8, 0.28, 0.36, 0.29, 1.38, 0.020)
+    add(mut c, "red_wine_glass",     "drinkware", "glazed_porcelain", 1u8, 0.30, 0.44, 0.32, 1.42, 0.020)
+    add(mut c, "white_wine_glass",   "drinkware", "glazed_porcelain", 1u8, 0.26, 0.34, 0.26, 1.36, 0.020)
+    add(mut c, "champagne_flute",    "drinkware", "glazed_porcelain", 1u8, 0.25, 0.21, 0.18, 1.56, 0.018)
+    add(mut c, "martini_glass",      "drinkware", "glazed_porcelain", 1u8, 0.28, 0.24, 0.46, 1.24, 0.020)
+    add(mut c, "coupe_glass",        "drinkware", "glazed_porcelain", 1u8, 0.27, 0.36, 0.42, 1.06, 0.020)
+    add(mut c, "brandy_snifter",     "drinkware", "glazed_porcelain", 1u8, 0.26, 0.45, 0.28, 0.96, 0.022)
+    add(mut c, "hurricane_glass",    "drinkware", "glazed_porcelain", 1u8, 0.26, 0.36, 0.32, 1.40, 0.022)
+    add(mut c, "goblet",             "drinkware", "brushed_brass",    1u8, 0.30, 0.38, 0.36, 1.22, 0.028)
+    add(mut c, "chalice",            "drinkware", "brushed_brass",    1u8, 0.32, 0.36, 0.40, 1.30, 0.030)
+    add(mut c, "sherbet_glass",      "drinkware", "glazed_porcelain", 1u8, 0.26, 0.34, 0.38, 0.88, 0.024)
+    add(mut c, "trophy_cup",         "drinkware", "brushed_brass",    1u8, 0.32, 0.42, 0.48, 1.42, 0.032)
+
+    // 2. Bottles, Jars, Flasks & Pitchers (35 objects)
+    add(mut c, "wine_bottle",        "bottles", "slate_stoneware",  2u8, 0.28, 0.30, 0.14, 1.68, 0.026)
+    add(mut c, "champagne_bottle",   "bottles", "slate_stoneware",  2u8, 0.31, 0.34, 0.15, 1.62, 0.028)
+    add(mut c, "beer_bottle",        "bottles", "matte_terracotta", 2u8, 0.24, 0.26, 0.12, 1.32, 0.024)
+    add(mut c, "milk_bottle",        "bottles", "glazed_porcelain", 2u8, 0.28, 0.30, 0.19, 1.22, 0.024)
+    add(mut c, "water_bottle",       "bottles", "slate_stoneware",  2u8, 0.26, 0.28, 0.17, 1.44, 0.024)
+    add(mut c, "soda_bottle",        "bottles", "glazed_porcelain", 2u8, 0.25, 0.28, 0.13, 1.40, 0.022)
+    add(mut c, "olive_oil_bottle",   "bottles", "matte_terracotta", 2u8, 0.22, 0.25, 0.10, 1.56, 0.024)
+    add(mut c, "vinegar_bottle",     "bottles", "glazed_porcelain", 2u8, 0.24, 0.27, 0.11, 1.46, 0.024)
+    add(mut c, "perfume_bottle",     "bottles", "brushed_brass",    2u8, 0.26, 0.30, 0.13, 0.78, 0.026)
+    add(mut c, "serum_bottle",       "bottles", "glazed_porcelain", 2u8, 0.18, 0.19, 0.09, 0.82, 0.020)
+    add(mut c, "dropper_bottle",     "bottles", "slate_stoneware",  2u8, 0.19, 0.20, 0.08, 0.76, 0.020)
+    add(mut c, "spray_bottle",       "bottles", "glazed_porcelain", 2u8, 0.24, 0.27, 0.12, 1.18, 0.022)
+    add(mut c, "potion_bottle",      "bottles", "matte_terracotta", 2u8, 0.20, 0.38, 0.13, 0.92, 0.024)
+    add(mut c, "round_flask",        "bottles", "glazed_porcelain", 2u8, 0.18, 0.42, 0.14, 1.06, 0.022)
+    add(mut c, "erlenmeyer_flask",   "bottles", "glazed_porcelain", 2u8, 0.42, 0.34, 0.13, 1.14, 0.022)
+    add(mut c, "thermos_flask",      "bottles", "slate_stoneware",  2u8, 0.27, 0.28, 0.20, 1.48, 0.032)
+    add(mut c, "canteen_bottle",     "bottles", "slate_stoneware",  2u8, 0.28, 0.36, 0.16, 1.10, 0.028)
+    add(mut c, "jug_water",          "bottles", "glazed_porcelain", 2u8, 0.30, 0.42, 0.24, 1.26, 0.030)
+    add(mut c, "pitcher_slim",       "bottles", "glazed_porcelain", 2u8, 0.26, 0.34, 0.26, 1.38, 0.028)
+    add(mut c, "pitcher_belly",      "bottles", "matte_terracotta", 2u8, 0.28, 0.46, 0.28, 1.18, 0.030)
+    add(mut c, "carafe",             "bottles", "glazed_porcelain", 2u8, 0.30, 0.38, 0.22, 1.32, 0.024)
+    add(mut c, "decanter",           "bottles", "glazed_porcelain", 2u8, 0.38, 0.46, 0.18, 1.22, 0.026)
+    add(mut c, "cruet",              "bottles", "glazed_porcelain", 2u8, 0.22, 0.30, 0.12, 0.94, 0.022)
+    add(mut c, "mason_jar",          "bottles", "glazed_porcelain", 2u8, 0.30, 0.32, 0.28, 0.96, 0.026)
+    add(mut c, "storage_jar",        "bottles", "slate_stoneware",  2u8, 0.32, 0.34, 0.30, 1.08, 0.030)
+    add(mut c, "cookie_jar",         "bottles", "glazed_porcelain", 2u8, 0.36, 0.44, 0.32, 0.98, 0.032)
+    add(mut c, "honey_pot",          "bottles", "matte_terracotta", 2u8, 0.28, 0.40, 0.24, 0.72, 0.030)
+    add(mut c, "jam_jar",            "bottles", "glazed_porcelain", 2u8, 0.28, 0.30, 0.26, 0.68, 0.026)
+    add(mut c, "spice_jar",          "bottles", "glazed_porcelain", 2u8, 0.18, 0.19, 0.17, 0.64, 0.022)
+    add(mut c, "apothecary_jar",     "bottles", "glazed_porcelain", 2u8, 0.26, 0.30, 0.24, 1.24, 0.026)
+    add(mut c, "amphora",            "bottles", "matte_terracotta", 2u8, 0.18, 0.44, 0.22, 1.54, 0.032)
+    add(mut c, "urn_classic",        "bottles", "brushed_brass",    2u8, 0.26, 0.44, 0.26, 1.38, 0.032)
+    add(mut c, "urn_tall",           "bottles", "slate_stoneware",  2u8, 0.22, 0.38, 0.24, 1.62, 0.032)
+    add(mut c, "gourd_vessel",       "bottles", "matte_terracotta", 2u8, 0.24, 0.46, 0.18, 1.18, 0.030)
+    add(mut c, "teapot_body",        "bottles", "glazed_porcelain", 2u8, 0.34, 0.50, 0.26, 0.84, 0.032)
+
+    // 3. Vases & Planters (25 objects)
+    add(mut c, "vase_tall",          "vases", "matte_terracotta", 2u8, 0.24, 0.36, 0.24, 1.64, 0.030)
+    add(mut c, "vase_bud",           "vases", "glazed_porcelain", 2u8, 0.18, 0.26, 0.12, 1.18, 0.024)
+    add(mut c, "vase_bulbous",       "vases", "matte_terracotta", 2u8, 0.24, 0.50, 0.22, 1.06, 0.030)
+    add(mut c, "vase_cylinder",      "vases", "slate_stoneware",  0u8, 0.26, 0.26, 0.26, 1.44, 0.028)
+    add(mut c, "vase_flared",        "vases", "glazed_porcelain", 0u8, 0.22, 0.28, 0.42, 1.34, 0.028)
+    add(mut c, "vase_trumpet",       "vases", "glazed_porcelain", 0u8, 0.20, 0.22, 0.46, 1.42, 0.026)
+    add(mut c, "vase_hourglass",     "vases", "slate_stoneware",  2u8, 0.30, 0.20, 0.32, 1.36, 0.028)
+    add(mut c, "vase_waist",         "vases", "matte_terracotta", 2u8, 0.28, 0.22, 0.30, 1.28, 0.028)
+    add(mut c, "vase_narrow_neck",   "vases", "glazed_porcelain", 2u8, 0.28, 0.44, 0.14, 1.32, 0.028)
+    add(mut c, "vase_wide_mouth",    "vases", "matte_terracotta", 2u8, 0.26, 0.40, 0.34, 1.18, 0.030)
+    add(mut c, "vase_modern",        "vases", "slate_stoneware",  2u8, 0.30, 0.36, 0.20, 1.26, 0.028)
+    add(mut c, "vase_mini",          "vases", "glazed_porcelain", 2u8, 0.16, 0.24, 0.14, 0.66, 0.022)
+    add(mut c, "vase_floor",         "vases", "matte_terracotta", 2u8, 0.30, 0.48, 0.28, 1.88, 0.036)
+    add(mut c, "vase_nordic",        "vases", "glazed_porcelain", 2u8, 0.26, 0.38, 0.18, 1.20, 0.026)
+    add(mut c, "vase_ceramic",       "vases", "slate_stoneware",  2u8, 0.28, 0.42, 0.24, 1.14, 0.030)
+    add(mut c, "terracotta_pot",     "vases", "matte_terracotta", 0u8, 0.26, 0.36, 0.44, 0.72, 0.038)
+    add(mut c, "planter_cylinder",   "vases", "slate_stoneware",  0u8, 0.36, 0.36, 0.36, 0.74, 0.038)
+    add(mut c, "planter_bowl",       "vases", "matte_terracotta", 3u8, 0.26, 0.48, 0.54, 0.46, 0.036)
+    add(mut c, "planter_tall",       "vases", "slate_stoneware",  0u8, 0.24, 0.30, 0.38, 1.16, 0.038)
+    add(mut c, "bonsai_pot",         "vases", "matte_terracotta", 3u8, 0.42, 0.52, 0.56, 0.28, 0.036)
+    add(mut c, "hanging_pot",        "vases", "glazed_porcelain", 3u8, 0.20, 0.38, 0.40, 0.50, 0.032)
+    add(mut c, "herb_pot",           "vases", "matte_terracotta", 0u8, 0.22, 0.28, 0.34, 0.52, 0.030)
+    add(mut c, "orchid_pot",         "vases", "glazed_porcelain", 0u8, 0.22, 0.30, 0.32, 0.64, 0.030)
+    add(mut c, "cactus_pot",         "vases", "matte_terracotta", 0u8, 0.24, 0.28, 0.32, 0.38, 0.030)
+    add(mut c, "flower_urn",         "vases", "brushed_brass",    1u8, 0.28, 0.42, 0.48, 1.10, 0.032)
+
+    // 4. Bowls, Plates & Cookware (30 objects)
+    add(mut c, "soup_bowl",          "bowls", "glazed_porcelain", 3u8, 0.24, 0.46, 0.52, 0.42, 0.032)
+    add(mut c, "cereal_bowl",        "bowls", "glazed_porcelain", 3u8, 0.26, 0.48, 0.54, 0.40, 0.032)
+    add(mut c, "ramen_bowl",         "bowls", "slate_stoneware",  3u8, 0.24, 0.48, 0.58, 0.56, 0.034)
+    add(mut c, "salad_bowl",         "bowls", "matte_terracotta", 3u8, 0.28, 0.58, 0.66, 0.50, 0.036)
+    add(mut c, "mixing_bowl",        "bowls", "brushed_brass",    3u8, 0.28, 0.56, 0.62, 0.64, 0.028)
+    add(mut c, "fruit_bowl",         "bowls", "slate_stoneware",  3u8, 0.26, 0.60, 0.68, 0.38, 0.036)
+    add(mut c, "rice_bowl",          "bowls", "glazed_porcelain", 3u8, 0.20, 0.38, 0.44, 0.38, 0.028)
+    add(mut c, "pasta_bowl",         "bowls", "glazed_porcelain", 3u8, 0.32, 0.56, 0.62, 0.28, 0.032)
+    add(mut c, "dessert_bowl",       "bowls", "glazed_porcelain", 3u8, 0.20, 0.36, 0.42, 0.30, 0.026)
+    add(mut c, "dip_bowl",           "bowls", "matte_terracotta", 3u8, 0.16, 0.26, 0.30, 0.22, 0.024)
+    add(mut c, "bowl_shallow",       "bowls", "slate_stoneware",  3u8, 0.30, 0.54, 0.60, 0.24, 0.030)
+    add(mut c, "bowl_deep",          "bowls", "slate_stoneware",  3u8, 0.24, 0.44, 0.48, 0.62, 0.034)
+    add(mut c, "bowl_footed",        "bowls", "glazed_porcelain", 1u8, 0.28, 0.46, 0.54, 0.72, 0.032)
+    add(mut c, "mortar",             "bowls", "slate_stoneware",  3u8, 0.30, 0.40, 0.44, 0.58, 0.056)
+    add(mut c, "cauldron",           "bowls", "slate_stoneware",  2u8, 0.34, 0.56, 0.42, 0.78, 0.038)
+    add(mut c, "dinner_plate",       "bowls", "glazed_porcelain", 4u8, 0.42, 0.56, 0.68, 0.14, 0.028)
+    add(mut c, "salad_plate",        "bowls", "glazed_porcelain", 4u8, 0.32, 0.44, 0.54, 0.12, 0.024)
+    add(mut c, "dessert_plate",      "bowls", "glazed_porcelain", 4u8, 0.28, 0.38, 0.46, 0.11, 0.022)
+    add(mut c, "saucer",             "bowls", "glazed_porcelain", 4u8, 0.22, 0.34, 0.42, 0.11, 0.022)
+    add(mut c, "platter",            "bowls", "slate_stoneware",  4u8, 0.52, 0.66, 0.78, 0.15, 0.030)
+    add(mut c, "charger_plate",      "bowls", "brushed_brass",    4u8, 0.48, 0.62, 0.74, 0.10, 0.024)
+    add(mut c, "pie_dish",           "bowls", "matte_terracotta", 3u8, 0.38, 0.50, 0.58, 0.24, 0.030)
+    add(mut c, "cake_stand",         "bowls", "glazed_porcelain", 1u8, 0.30, 0.48, 0.62, 0.58, 0.030)
+    add(mut c, "egg_cup",            "bowls", "glazed_porcelain", 1u8, 0.18, 0.20, 0.22, 0.42, 0.024)
+    add(mut c, "stock_pot",          "bowls", "brushed_brass",    0u8, 0.42, 0.44, 0.46, 0.86, 0.030)
+    add(mut c, "sauce_pan",          "bowls", "brushed_brass",    0u8, 0.36, 0.38, 0.40, 0.48, 0.028)
+    add(mut c, "wok",                "bowls", "slate_stoneware",  3u8, 0.24, 0.58, 0.68, 0.36, 0.024)
+    add(mut c, "skillet_pan",        "bowls", "slate_stoneware",  3u8, 0.46, 0.52, 0.58, 0.20, 0.028)
+    add(mut c, "bucket",             "bowls", "slate_stoneware",  0u8, 0.30, 0.36, 0.44, 0.92, 0.028)
+    add(mut c, "trash_bin",          "bowls", "slate_stoneware",  0u8, 0.32, 0.38, 0.44, 1.16, 0.026)
+
+    // 5. Chess, Toys & Sports (20 objects)
+    add(mut c, "chess_pawn",         "games", "brushed_brass",    5u8, 0.28, 0.14, 0.17, 1.04, 0.02)
+    add(mut c, "chess_rook",         "games", "brushed_brass",    5u8, 0.30, 0.20, 0.26, 1.24, 0.02)
+    add(mut c, "chess_bishop",       "games", "brushed_brass",    5u8, 0.30, 0.16, 0.20, 1.46, 0.02)
+    add(mut c, "chess_queen",        "games", "brushed_brass",    5u8, 0.32, 0.18, 0.24, 1.66, 0.02)
+    add(mut c, "chess_king",         "games", "brushed_brass",    5u8, 0.34, 0.19, 0.26, 1.82, 0.02)
+    add(mut c, "chess_knight_base",  "games", "slate_stoneware",  5u8, 0.30, 0.20, 0.18, 1.28, 0.02)
+    add(mut c, "pawn_mini",          "games", "glazed_porcelain", 5u8, 0.20, 0.10, 0.12, 0.72, 0.02)
+    add(mut c, "pawn_tall",          "games", "glazed_porcelain", 5u8, 0.26, 0.12, 0.15, 1.38, 0.02)
+    add(mut c, "pawn_wide",          "games", "matte_terracotta", 5u8, 0.34, 0.18, 0.22, 0.96, 0.02)
+    add(mut c, "checker_piece",      "games", "matte_terracotta", 5u8, 0.34, 0.34, 0.32, 0.18, 0.02)
+    add(mut c, "bowling_pin",        "games", "glazed_porcelain", 5u8, 0.20, 0.32, 0.15, 1.62, 0.02)
+    add(mut c, "spinning_top",       "games", "brushed_brass",    5u8, 0.04, 0.38, 0.08, 0.72, 0.02)
+    add(mut c, "yo_yo",              "games", "matte_terracotta", 5u8, 0.34, 0.14, 0.34, 0.42, 0.02)
+    add(mut c, "dumbbell_end",       "games", "slate_stoneware",  5u8, 0.34, 0.12, 0.34, 0.88, 0.02)
+    add(mut c, "weight_plate",       "games", "slate_stoneware",  7u8, 0.48, 0.48, 0.48, 0.14, 0.34)
+    add(mut c, "kettlebell_base",    "games", "slate_stoneware",  5u8, 0.26, 0.42, 0.20, 0.74, 0.02)
+    add(mut c, "golf_tee",           "games", "glazed_porcelain", 5u8, 0.05, 0.06, 0.16, 0.88, 0.02)
+    add(mut c, "dice_cup",           "games", "matte_terracotta", 0u8, 0.26, 0.30, 0.32, 0.74, 0.028)
+    add(mut c, "trophy_base",        "games", "brushed_brass",    5u8, 0.34, 0.22, 0.26, 0.56, 0.02)
+    add(mut c, "medal_disc",         "games", "brushed_brass",    5u8, 0.38, 0.38, 0.36, 0.08, 0.02)
+
+    // 6. Lamps, Candles & Home Decor (25 objects)
+    add(mut c, "candlestick",        "decor", "brushed_brass",    5u8, 0.28, 0.10, 0.18, 1.18, 0.02)
+    add(mut c, "pillar_candle",      "decor", "glazed_porcelain", 5u8, 0.24, 0.24, 0.23, 0.96, 0.02)
+    add(mut c, "taper_candle",       "decor", "glazed_porcelain", 5u8, 0.09, 0.07, 0.04, 1.48, 0.02)
+    add(mut c, "tea_light",          "decor", "glazed_porcelain", 0u8, 0.26, 0.26, 0.26, 0.20, 0.022)
+    add(mut c, "hurricane_lamp",     "decor", "glazed_porcelain", 6u8, 0.30, 0.38, 0.26, 1.24, 0.022)
+    add(mut c, "oil_lamp",           "decor", "brushed_brass",    2u8, 0.28, 0.40, 0.14, 1.08, 0.024)
+    add(mut c, "lamp_base",          "decor", "slate_stoneware",  5u8, 0.32, 0.28, 0.16, 1.12, 0.02)
+    add(mut c, "lampshade_cone",     "decor", "glazed_porcelain", 6u8, 0.56, 0.42, 0.26, 0.78, 0.024)
+    add(mut c, "lampshade_drum",     "decor", "glazed_porcelain", 6u8, 0.48, 0.48, 0.48, 0.66, 0.024)
+    add(mut c, "lampshade_bell",     "decor", "glazed_porcelain", 6u8, 0.54, 0.34, 0.22, 0.74, 0.024)
+    add(mut c, "bell_classic",       "decor", "brushed_brass",    6u8, 0.44, 0.26, 0.14, 0.88, 0.026)
+    add(mut c, "bell_desk",          "decor", "brushed_brass",    5u8, 0.38, 0.32, 0.08, 0.42, 0.02)
+    add(mut c, "lantern_body",       "decor", "slate_stoneware",  6u8, 0.32, 0.38, 0.28, 0.96, 0.028)
+    add(mut c, "lantern_top",        "decor", "brushed_brass",    5u8, 0.38, 0.20, 0.08, 0.42, 0.02)
+    add(mut c, "chimney_glass",      "decor", "glazed_porcelain", 6u8, 0.22, 0.30, 0.18, 1.18, 0.018)
+    add(mut c, "pedestal",           "decor", "glazed_porcelain", 5u8, 0.42, 0.28, 0.40, 1.24, 0.02)
+    add(mut c, "plinth",             "decor", "slate_stoneware",  5u8, 0.48, 0.42, 0.44, 0.62, 0.02)
+    add(mut c, "column_doric",       "decor", "glazed_porcelain", 5u8, 0.34, 0.24, 0.32, 1.88, 0.02)
+    add(mut c, "column_tuscan",      "decor", "glazed_porcelain", 5u8, 0.36, 0.26, 0.34, 1.76, 0.02)
+    add(mut c, "baluster",           "decor", "glazed_porcelain", 5u8, 0.22, 0.28, 0.20, 1.38, 0.02)
+    add(mut c, "finial",             "decor", "brushed_brass",    5u8, 0.24, 0.30, 0.06, 1.12, 0.02)
+    add(mut c, "dome_cap",           "decor", "brushed_brass",    5u8, 0.56, 0.44, 0.08, 0.68, 0.02)
+    add(mut c, "spire_tip",          "decor", "brushed_brass",    5u8, 0.22, 0.12, 0.03, 1.76, 0.02)
+    add(mut c, "stool_round",        "decor", "matte_terracotta", 5u8, 0.36, 0.22, 0.38, 0.96, 0.02)
+    add(mut c, "table_pedestal",     "decor", "slate_stoneware",  5u8, 0.44, 0.16, 0.58, 1.12, 0.02)
+
+    // 7. Kitchen Tools, Caps & Knobs (20 objects)
+    add(mut c, "pestle",             "kitchen", "slate_stoneware",  5u8, 0.14, 0.10, 0.16, 1.08, 0.02)
+    add(mut c, "rolling_pin",        "kitchen", "matte_terracotta", 5u8, 0.12, 0.18, 0.12, 1.54, 0.02)
+    add(mut c, "funnel_small",       "kitchen", "glazed_porcelain", 6u8, 0.40, 0.18, 0.07, 0.72, 0.020)
+    add(mut c, "funnel_large",       "kitchen", "slate_stoneware",  6u8, 0.56, 0.24, 0.09, 1.04, 0.024)
+    add(mut c, "funnel_wide",        "kitchen", "brushed_brass",    6u8, 0.62, 0.26, 0.10, 0.68, 0.024)
+    add(mut c, "cap_flat",           "kitchen", "slate_stoneware",  0u8, 0.32, 0.32, 0.32, 0.24, 0.032)
+    add(mut c, "cap_dome",           "kitchen", "brushed_brass",    5u8, 0.34, 0.30, 0.12, 0.32, 0.02)
+    add(mut c, "lid_jar",            "kitchen", "brushed_brass",    4u8, 0.34, 0.36, 0.36, 0.14, 0.028)
+    add(mut c, "lid_pot",            "kitchen", "brushed_brass",    4u8, 0.42, 0.46, 0.48, 0.20, 0.028)
+    add(mut c, "stopper_cork",       "kitchen", "matte_terracotta", 5u8, 0.16, 0.20, 0.24, 0.46, 0.02)
+    add(mut c, "stopper_taper",      "kitchen", "matte_terracotta", 5u8, 0.12, 0.18, 0.26, 0.58, 0.02)
+    add(mut c, "stopper_mushroom",   "kitchen", "brushed_brass",    5u8, 0.16, 0.14, 0.32, 0.54, 0.02)
+    add(mut c, "door_knob",          "kitchen", "brushed_brass",    5u8, 0.20, 0.12, 0.30, 0.62, 0.02)
+    add(mut c, "cabinet_knob",       "kitchen", "brushed_brass",    5u8, 0.14, 0.10, 0.24, 0.42, 0.02)
+    add(mut c, "drawer_pull",        "kitchen", "brushed_brass",    5u8, 0.18, 0.10, 0.26, 0.48, 0.02)
+    add(mut c, "button_round",       "kitchen", "slate_stoneware",  5u8, 0.32, 0.34, 0.30, 0.10, 0.02)
+    add(mut c, "button_dome",        "kitchen", "brushed_brass",    5u8, 0.30, 0.28, 0.12, 0.16, 0.02)
+    add(mut c, "salt_shaker",        "kitchen", "glazed_porcelain", 2u8, 0.20, 0.22, 0.14, 0.68, 0.024)
+    add(mut c, "pepper_mill",        "kitchen", "matte_terracotta", 5u8, 0.24, 0.14, 0.22, 1.38, 0.02)
+    add(mut c, "drum_barrel",        "kitchen", "matte_terracotta", 2u8, 0.32, 0.42, 0.32, 1.08, 0.030)
+
+    // 8. Mechanical, CAD & Pipes (25 objects)
+    add(mut c, "nozzle_cone",        "cad", "brushed_brass",    6u8, 0.34, 0.22, 0.10, 0.88, 0.028)
+    add(mut c, "nozzle_jet",         "cad", "slate_stoneware",  6u8, 0.28, 0.14, 0.07, 1.12, 0.024)
+    add(mut c, "nozzle_venturi",     "cad", "brushed_brass",    6u8, 0.34, 0.16, 0.30, 1.24, 0.028)
+    add(mut c, "nozzle_bell",        "cad", "slate_stoneware",  6u8, 0.48, 0.28, 0.16, 1.16, 0.028)
+    add(mut c, "nozzle_diffuser",    "cad", "brushed_brass",    6u8, 0.18, 0.34, 0.48, 0.96, 0.028)
+    add(mut c, "pipe_straight",      "cad", "slate_stoneware",  7u8, 0.32, 0.32, 0.32, 1.48, 0.056)
+    add(mut c, "pipe_flanged",       "cad", "slate_stoneware",  7u8, 0.46, 0.28, 0.46, 1.28, 0.056)
+    add(mut c, "pipe_reducer",       "cad", "brushed_brass",    6u8, 0.40, 0.30, 0.22, 0.92, 0.042)
+    add(mut c, "pipe_collar",        "cad", "brushed_brass",    7u8, 0.42, 0.36, 0.42, 0.42, 0.090)
+    add(mut c, "pipe_sleeve",        "cad", "slate_stoneware",  7u8, 0.34, 0.34, 0.34, 0.88, 0.064)
+    add(mut c, "pipe_bushing",       "cad", "brushed_brass",    7u8, 0.40, 0.30, 0.34, 0.48, 0.100)
+    add(mut c, "pipe_spacer",        "cad", "slate_stoneware",  7u8, 0.30, 0.30, 0.30, 0.36, 0.080)
+    add(mut c, "washer_flat",        "cad", "brushed_brass",    7u8, 0.44, 0.44, 0.44, 0.08, 0.220)
+    add(mut c, "washer_thick",       "cad", "slate_stoneware",  7u8, 0.42, 0.42, 0.42, 0.18, 0.190)
+    add(mut c, "flange_ring",        "cad", "brushed_brass",    7u8, 0.52, 0.40, 0.52, 0.28, 0.160)
+    add(mut c, "flange_neck",        "cad", "slate_stoneware",  7u8, 0.52, 0.30, 0.30, 0.78, 0.080)
+    add(mut c, "pulley_v",           "cad", "brushed_brass",    7u8, 0.48, 0.32, 0.48, 0.38, 0.140)
+    add(mut c, "pulley_flat",        "cad", "slate_stoneware",  7u8, 0.46, 0.46, 0.46, 0.42, 0.160)
+    add(mut c, "pulley_crowned",     "cad", "brushed_brass",    7u8, 0.42, 0.48, 0.42, 0.46, 0.160)
+    add(mut c, "spool_small",        "cad", "matte_terracotta", 7u8, 0.42, 0.24, 0.42, 0.62, 0.110)
+    add(mut c, "spool_large",        "cad", "slate_stoneware",  7u8, 0.54, 0.28, 0.54, 0.88, 0.120)
+    add(mut c, "bobbin",             "cad", "brushed_brass",    7u8, 0.38, 0.18, 0.38, 0.76, 0.080)
+    add(mut c, "wheel_hub",          "cad", "slate_stoneware",  7u8, 0.44, 0.30, 0.40, 0.56, 0.140)
+    add(mut c, "traffic_cone",       "cad", "matte_terracotta", 5u8, 0.42, 0.22, 0.07, 1.32, 0.02)
+    add(mut c, "bollard_post",       "cad", "slate_stoneware",  5u8, 0.22, 0.18, 0.17, 1.24, 0.02)
+
+    c
+}
+
+pub fn count_objects() -> u64 {
+    catalog_items().len()
+}
+
+pub fn find_item(name: str) -> Option<CatalogItem> {
+    let items = catalog_items()
+    let target = name.trim().lower()
+    let i: u64 = 0u64
+    while i < items.len() {
+        let it = items[i]
+        if it.name == target {
+            return .Some(CatalogItem {
+                name: it.name.clone(),
+                category: it.category.clone(),
+                material: it.material.clone(),
+                shape_kind: it.shape_kind,
+                r_base: it.r_base,
+                r_mid: it.r_mid,
+                r_top: it.r_top,
+                height: it.height,
+                wall: it.wall,
+            })
+        }
+        i = i + 1u64
+    }
+    .None
+}
+
+pub fn list_objects() -> str {
+    let items = catalog_items()
+    let b = std.bytes.Bytes.new()
+    b.push_str("# strata catalog: ${items.len()} procedural 3D objects\n")
+    let i: u64 = 0u64
+    while i < items.len() {
+        let it = items[i]
+        b.push_str("${it.name}\t${it.category}\t${it.material}\n")
+        i = i + 1u64
+    }
+    b.to_str() ?? ""
+}
+
+pub fn export_catalog_obj(name: str, segs: u64) -> Option<str> {
+    match find_item(name) {
+        .Some(it) => {
+            let (prof, pbot, ptop) = build_profile_for(it)
+            .Some(strata.export.export_revolve_obj_smooth(it.name, it.material, prof, pbot, ptop, segs, 2u64))
+        },
+        .None => .None,
+    }
+}
+
+pub fn export_catalog_stl(name: str, segs: u64) -> Option<str> {
+    match find_item(name) {
+        .Some(it) => {
+            let (prof, pbot, ptop) = build_profile_for(it)
+            .Some(strata.export.export_revolve_stl(it.name, prof, pbot, ptop, segs, 2u64))
+        },
+        .None => .None,
+    }
+}
+
+pub fn render_catalog_png(name: str, segs: u64) -> Option<Vec<u8>> {
+    match find_item(name) {
+        .Some(it) => {
+            let (prof, pbot, ptop) = build_profile_for(it)
+            let mat = mat_for_name(it.material)
+            .Some(strata.render.render_revolve_png(prof, mat, 384u64, 384u64, segs, pbot, ptop))
+        },
+        .None => .None,
+    }
+}
+
+test "catalog has 200+ distinct procedural 3D objects" {
+    let items = catalog_items()
+    assert items.len() >= 200u64
+    assert find_item("coffee_mug").is_some()
+    assert find_item("wine_glass").is_some()
+    assert find_item("champagne_flute").is_some()
+    assert find_item("wine_bottle").is_some()
+    assert find_item("dinner_plate").is_some()
+    assert find_item("pulley_v").is_some()
+    let mug = export_catalog_obj("coffee_mug", 24u64) ?? ""
+    assert mug.contains("o coffee_mug\n") && mug.contains("vn ")
+    let gls = export_catalog_stl("wine_glass", 24u64) ?? ""
+    assert gls.starts_with("solid wine_glass\n")
+}

@@ -18,7 +18,27 @@
 
 This project is an updated version in pure Blood of [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta).
 
-**Current status (`0.1.4`):** `strata` generates four built-in smooth revolved shapes (`cup`, `vase`, `pawn`, `bowl`), a `box`, and a multi-material realistic 3D game `city` map directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders compressed PNG previews using its own Z-buffer software renderer and single-pass Fixed-Huffman RLE DEFLATE encoder ([`src/render.blood`](src/render.blood)). Mesh import, custom user profiles, and CSG booleans are not yet implemented.
+**Current status (`0.1.4`):** `strata` includes a **220-object procedural 3D catalog** (`cups`, `glasses`, `mugs`, `bottles`, `jars`, `vases`, `bowls`, `plates`, `cookware`, `chess`, `lamps`, `candles`, `columns`, `knobs`, `funnels`, `nozzles`, `pipes`, `pulleys`, and more in [`src/catalog.blood`](src/catalog.blood)), a `box`, and a **235-object** realistic 3D game `city` map directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders compressed PNG previews using its own Z-buffer software renderer and single-pass Fixed-Huffman RLE DEFLATE encoder ([`src/render.blood`](src/render.blood)).
+
+## 220-Object Procedural Catalog ([`src/catalog.blood`](src/catalog.blood))
+
+| Category | Count | Examples |
+| --- | :---: | --- |
+| **Cups, Glasses &amp; Drinkware** | **40** | `espresso_cup`, `coffee_mug`, `tumbler_glass`, `highball_glass`, `wine_glass`, `champagne_flute`, `martini_glass`, `beer_pint`, `goblet`, `chalice`, `trophy_cup` |
+| **Bottles, Jars, Flasks &amp; Pitchers** | **35** | `wine_bottle`, `milk_bottle`, `water_bottle`, `olive_oil_bottle`, `perfume_bottle`, `erlenmeyer_flask`, `carafe`, `decanter`, `mason_jar`, `amphora`, `teapot_body` |
+| **Vases &amp; Planters** | **25** | `vase_tall`, `vase_bud`, `vase_trumpet`, `vase_hourglass`, `terracotta_pot`, `bonsai_pot`, `hanging_pot`, `flower_urn` |
+| **Bowls, Plates &amp; Cookware** | **30** | `soup_bowl`, `ramen_bowl`, `salad_bowl`, `mixing_bowl`, `dinner_plate`, `saucer`, `cake_stand`, `stock_pot`, `wok`, `skillet_pan`, `bucket` |
+| **Chess, Toys &amp; Sports** | **20** | `chess_pawn`, `chess_rook`, `chess_bishop`, `chess_queen`, `chess_king`, `bowling_pin`, `spinning_top`, `yo_yo`, `dumbbell_end`, `weight_plate` |
+| **Lamps, Candles &amp; Decor** | **25** | `candlestick`, `pillar_candle`, `hurricane_lamp`, `oil_lamp`, `lampshade_cone`, `bell_classic`, `column_doric`, `baluster`, `finial`, `pedestal` |
+| **Kitchen Tools, Caps &amp; Knobs** | **20** | `pestle`, `rolling_pin`, `funnel_small`, `funnel_large`, `stopper_cork`, `door_knob`, `cabinet_knob`, `salt_shaker`, `pepper_mill` |
+| **Mechanical, CAD &amp; Pipes** | **25** | `nozzle_cone`, `nozzle_venturi`, `pipe_flanged`, `pipe_reducer`, `washer_flat`, `flange_ring`, `pulley_v`, `spool_large`, `wheel_hub`, `traffic_cone` |
+
+```powershell
+cmd /c "echo list                 | strata.exe"
+cmd /c "echo wine_glass 64        | strata.exe > wine_glass.obj"
+cmd /c "echo stl coffee_mug 64    | strata.exe > coffee_mug.stl"
+cmd /c "echo render martini_glass | strata.exe > martini_glass.png"
+```
 
 ## 3D Game City Map (Generated &amp; Rendered Natively in Pure Blood)
 
@@ -98,7 +118,7 @@ Valid segment counts for `cup`, `vase`, `pawn`, `bowl` (and `*_stl`) are integer
 
 ## Layout
 
-- `package.blood` + `src/` — Unified pure-Blood `strata` package (`math.blood`, `primitives.blood`, `export.blood`, `city.blood`, `render.blood`, `main.blood`)
+- `package.blood` + `src/` — Unified pure-Blood `strata` package (`math.blood`, `primitives.blood`, `export.blood`, `catalog.blood`, `city.blood`, `render.blood`, `main.blood`)
 - `models/` — Native `strata.exe`-generated `.obj`, `.stl` (`solid strata_*`), `.mtl`, and compressed `.png` renders (`city`, `cup`, `vase`, `pawn`, `bowl`), plus `models/objects/` (**235** separate city `.obj` files)
 - `blood/strata_*` — 30 standalone `BloodPort` scaffolding/contract units (not yet linked into `src/`; currently use seed cases awaiting real oracle differential recording)
 - `docs/PORTING.md` — Porting status matrix
