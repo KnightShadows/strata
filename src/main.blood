@@ -41,7 +41,31 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
             let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
             if n == 0u64 { break }
         }
-        let input = buf.to_str() ?? ""
+        let input = (buf.to_str() ?? "").trim().lower()
+        if input == "render_cup" {
+            let png = strata.render.render_revolve_png(strata.primitives.default_cup_profile(), strata.render.mat_porcelain(), 384u64, 384u64, 72u64)
+            let pb = std.bytes.Bytes.from_vec(move png)
+            std.sys.Stdio.write_out(pb.view_of()) ?? ()
+            return 0
+        }
+        if input == "render_vase" {
+            let png = strata.render.render_revolve_png(strata.primitives.vase_profile(), strata.render.mat_terracotta(), 384u64, 384u64, 72u64)
+            let pb = std.bytes.Bytes.from_vec(move png)
+            std.sys.Stdio.write_out(pb.view_of()) ?? ()
+            return 0
+        }
+        if input == "render_pawn" {
+            let png = strata.render.render_revolve_png(strata.primitives.pawn_profile(), strata.render.mat_brushed_brass(), 384u64, 384u64, 72u64)
+            let pb = std.bytes.Bytes.from_vec(move png)
+            std.sys.Stdio.write_out(pb.view_of()) ?? ()
+            return 0
+        }
+        if input == "render_bowl" {
+            let png = strata.render.render_revolve_png(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), 384u64, 384u64, 72u64)
+            let pb = std.bytes.Bytes.from_vec(move png)
+            std.sys.Stdio.write_out(pb.view_of()) ?? ()
+            return 0
+        }
         let out = dispatch(input)
         let ob = std.bytes.of_str(out)
         std.sys.Stdio.write_out(ob.view_of()) ?? ()

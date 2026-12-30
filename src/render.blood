@@ -1,0 +1,447 @@
+// Pure-Blood, zero-dependency headless 3D Z-buffer software renderer + PNG encoder.
+// Renders Chaikin-subdivided revolved models directly to spec-compliant 24-bit RGB PNG files
+// using Blinn-Phong + rim studio lighting, ACES filmic tone mapping, and PBR materials.
+namespace strata.render
+
+pub struct RenderMat {
+    pub r: f64,
+    pub g: f64,
+    pub b: f64,
+    pub spec: f64,
+    pub shininess: f64,
+}
+
+fn clamp01(x: f64) -> f64 {
+    if x < 0.0 { return 0.0 }
+    if x > 1.0 { return 1.0 }
+    x
+}
+
+fn fast_sqrt(x: f64) -> f64 {
+    if x <= 0.0000000000000001 { return 0.0 }
+    let g = if x > 1.0 { x * 0.5 } else { 1.0 }
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g
+}
+
+fn aces_filmic(x: f64) -> f64 {
+    let v = if x > 0.0 { x } else { 0.0 }
+    clamp01((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14))
+}
+
+fn to_u8_srgb(c: f64) -> u8 {
+    let v = clamp01(c)
+    // Fast gamma 2.0 approximation (sqrt) for clean sRGB display lift
+    let s = fast_sqrt(v)
+    let scaled = s * 255.0 + 0.5
+    if scaled >= 255.0 { return 255u8 }
+    if scaled <= 0.0 { return 0u8 }
+    scaled.to_u64().to_u8()
+}
+
+fn fast_pow(base: f64, exp: u64) -> f64 {
+    let res = 1.0
+    let b = base
+    let e = exp
+    while e > 0u64 {
+        if (e & 1u64) == 1u64 {
+            res = res * b
+        }
+        b = b * b
+        e = e >> 1u64
+    }
+    res
+}
+
+@overflow(wrap)
+fn wrap_add_u32(a: u32, b: u32) -> u32 { a + b }
+
+@overflow(wrap)
+fn crc32_update(crc: u32, byte: u8) -> u32 {
+    let c = crc ^ byte.to_u32()
+    let i: u64 = 0u64
+    while i < 8u64 {
+        if (c & 1u32) == 1u32 {
+            c = (c >> 1u32) ^ 0xEDB88320u32
+        } else {
+            c = c >> 1u32
+        }
+        i = i + 1u64
+    }
+    c
+}
+
+fn push_u32_be(mut out: Vec<u8>, v: u32) {
+    out.push(((v >> 24u32) & 255u32).to_u8())
+    out.push(((v >> 16u32) & 255u32).to_u8())
+    out.push(((v >> 8u32) & 255u32).to_u8())
+    out.push((v & 255u32).to_u8())
+}
+
+fn push_u16_le(mut out: Vec<u8>, v: u32) {
+    out.push((v & 255u32).to_u8())
+    out.push(((v >> 8u32) & 255u32).to_u8())
+}
+
+fn push_png_chunk(mut out: Vec<u8>, chunk_type: str, data: Vec<u8>) {
+    let tbytes = std.bytes.of_str(chunk_type)
+    push_u32_be(mut out, data.len().to_u32())
+    let crc: u32 = 0xFFFFFFFFu32
+    let i: u64 = 0u64
+    while i < tbytes.len() {
+        let tb = tbytes[i]
+        out.push(tb)
+        crc = crc32_update(crc, tb)
+        i = i + 1u64
+    }
+    let j: u64 = 0u64
+    while j < data.len() {
+        let db = data[j]
+        out.push(db)
+        crc = crc32_update(crc, db)
+        j = j + 1u64
+    }
+    push_u32_be(mut out, crc ^ 0xFFFFFFFFu32)
+}
+
+// Pure-Blood spec-compliant PNG encoder (zlib stored DEFLATE blocks + Adler-32 + CRC-32).
+fn encode_png_rgb(w: u64, h: u64, rgb: Vec<u8>) -> Vec<u8> {
+    let out = Vec.new<u8>()
+    // PNG signature
+    out.push(137u8); out.push(80u8); out.push(78u8); out.push(71u8)
+    out.push(13u8);  out.push(10u8); out.push(26u8); out.push(10u8)
+
+    // IHDR chunk
+    let ihdr = Vec.new<u8>()
+    push_u32_be(mut ihdr, w.to_u32())
+    push_u32_be(mut ihdr, h.to_u32())
+    ihdr.push(8u8) // bit depth
+    ihdr.push(2u8) // color type: RGB
+    ihdr.push(0u8) // compression
+    ihdr.push(0u8) // filter
+    ihdr.push(0u8) // interlace
+    push_png_chunk(mut out, "IHDR", ihdr)
+
+    // Build raw filtered scanlines (filter byte 0 per row)
+    let raw_vec = Vec.new<u8>()
+    let row_bytes = w * 3u64
+    let s1: u32 = 1u32
+    let s2: u32 = 0u32
+    let y: u64 = 0u64
+    while y < h {
+        raw_vec.push(0u8)
+        s2 = (s2 + s1) % 65521u32
+        let base = y * row_bytes
+        let x: u64 = 0u64
+        while x < row_bytes {
+            let b = rgb[base + x]
+            raw_vec.push(b)
+            s1 = (s1 + b.to_u32()) % 65521u32
+            s2 = (s2 + s1) % 65521u32
+            x = x + 1u64
+        }
+        y = y + 1u64
+    }
+
+    // Wrap raw scanlines in zlib stored DEFLATE blocks (<= 65535 bytes each)
+    let zlib = Vec.new<u8>()
+    zlib.push(0x78u8)
+    zlib.push(0x01u8)
+    let total = raw_vec.len()
+    let pos: u64 = 0u64
+    while pos < total {
+        let rem = total - pos
+        let blk = if rem > 65535u64 { 65535u64 } else { rem }
+        let is_last = (pos + blk) >= total
+        zlib.push(if is_last { 1u8 } else { 0u8 })
+        let blen = blk.to_u32()
+        push_u16_le(mut zlib, blen)
+        push_u16_le(mut zlib, blen ^ 0xFFFFu32)
+        let k: u64 = 0u64
+        while k < blk {
+            zlib.push(raw_vec[pos + k])
+            k = k + 1u64
+        }
+        pos = pos + blk
+    }
+    push_u32_be(mut zlib, (s2 << 16u32) | s1)
+    push_png_chunk(mut out, "IDAT", zlib)
+
+    // IEND chunk
+    push_png_chunk(mut out, "IEND", Vec.new<u8>())
+    out
+}
+
+fn shade_pixel(nx: f64, ny: f64, nz: f64, mat: RenderMat, vx: f64, vy: f64, vz: f64) -> (u8, u8, u8) {
+    // Key light (warm upper-left front)
+    let lx1 = 0.0 - 0.55; let ly1 = 0.0 - 0.55; let lz1 = 0.63
+    // Fill light (cool right)
+    let lx2 = 0.72; let ly2 = 0.0 - 0.45; let lz2 = 0.52
+    // Rim light (back top edge separation)
+    let lx3 = 0.25; let ly3 = 0.85; let lz3 = 0.46
+
+    let d1 = nx * lx1 + ny * ly1 + nz * lz1
+    let ndl1 = if d1 > 0.0 { d1 } else { 0.0 }
+    let d2 = nx * lx2 + ny * ly2 + nz * lz2
+    let ndl2 = if d2 > 0.0 { d2 } else { 0.0 }
+    let d3 = nx * lx3 + ny * ly3 + nz * lz3
+    let ndl3 = if d3 > 0.0 { d3 } else { 0.0 }
+
+    // Blinn-Phong half-vector for key light
+    let hx = lx1 + vx; let hy = ly1 + vy; let hz = lz1 + vz
+    let hlen = fast_sqrt(hx * hx + hy * hy + hz * hz)
+    let ndh = if hlen > 0.00001 {
+        let dot = (nx * hx + ny * hy + nz * hz) / hlen
+        if dot > 0.0 { dot } else { 0.0 }
+    } else { 0.0 }
+    let spec1 = fast_pow(ndh, mat.shininess.to_u64()) * mat.spec
+
+    // Subtle hemisphere ambient + Fresnel rim glow
+    let amb = 0.22 + 0.14 * (0.5 + 0.5 * nz)
+    let ndv = nx * vx + ny * vy + nz * vz
+    let ndv_c = if ndv > 0.0 { ndv } else { 0.0 }
+    let fres = fast_pow(1.0 - ndv_c, 3u64) * 0.22
+
+    let rr = mat.r * (amb + ndl1 * 1.15 + ndl2 * 0.34) + spec1 * 1.0 + ndl3 * 0.42 + fres
+    let gg = mat.g * (amb + ndl1 * 1.10 + ndl2 * 0.38) + spec1 * 0.96 + ndl3 * 0.44 + fres
+    let bb = mat.b * (amb + ndl1 * 1.05 + ndl2 * 0.46) + spec1 * 0.92 + ndl3 * 0.50 + fres
+    (to_u8_srgb(aces_filmic(rr)), to_u8_srgb(aces_filmic(gg)), to_u8_srgb(aces_filmic(bb)))
+}
+
+fn raster_tri(
+    w: u64, h: u64,
+    mut rgb: Vec<u8>,
+    mut zbuf: Vec<f64>,
+    x0: f64, y0: f64, z0: f64, nx0: f64, ny0: f64, nz0: f64,
+    x1: f64, y1: f64, z1: f64, nx1: f64, ny1: f64, nz1: f64,
+    x2: f64, y2: f64, z2: f64, nx2: f64, ny2: f64, nz2: f64,
+    mat: RenderMat, vx: f64, vy: f64, vz: f64
+) {
+    let area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0)
+    if area > -0.00001 && area < 0.00001 { return }
+    let inv_area = 1.0 / area
+
+    let minx_f = x0
+    if x1 < minx_f { minx_f = x1 }
+    if x2 < minx_f { minx_f = x2 }
+    let maxx_f = x0
+    if x1 > maxx_f { maxx_f = x1 }
+    if x2 > maxx_f { maxx_f = x2 }
+    let miny_f = y0
+    if y1 < miny_f { miny_f = y1 }
+    if y2 < miny_f { miny_f = y2 }
+    let maxy_f = y0
+    if y1 > maxy_f { maxy_f = y1 }
+    if y2 > maxy_f { maxy_f = y2 }
+
+    let x_start: u64 = if minx_f <= 0.0 { 0u64 } else { minx_f.to_u64() }
+    let y_start: u64 = if miny_f <= 0.0 { 0u64 } else { miny_f.to_u64() }
+    let x_end: u64 = if maxx_f >= (w - 1u64).to_f64() { w - 1u64 } else { maxx_f.to_u64() + 1u64 }
+    let y_end: u64 = if maxy_f >= (h - 1u64).to_f64() { h - 1u64 } else { maxy_f.to_u64() + 1u64 }
+
+    let py = y_start
+    while py <= y_end {
+        let fy = py.to_f64() + 0.5
+        let px = x_start
+        while px <= x_end {
+            let fx = px.to_f64() + 0.5
+            let w0 = ((x1 - fx) * (y2 - fy) - (y1 - fy) * (x2 - fx)) * inv_area
+            let w1 = ((x2 - fx) * (y0 - fy) - (y2 - fy) * (x0 - fx)) * inv_area
+            let w2 = 1.0 - w0 - w1
+            if w0 >= 0.0 && w1 >= 0.0 && w2 >= 0.0 {
+                let depth = w0 * z0 + w1 * z1 + w2 * z2
+                let idx = py * w + px
+                if depth > zbuf[idx] {
+                    zbuf[idx] = depth
+                    let nx = w0 * nx0 + w1 * nx1 + w2 * nx2
+                    let ny = w0 * ny0 + w1 * ny1 + w2 * ny2
+                    let nz = w0 * nz0 + w1 * nz1 + w2 * nz2
+                    let nlen = fast_sqrt(nx * nx + ny * ny + nz * nz)
+                    let unx = if nlen > 0.00001 { nx / nlen } else { 0.0 }
+                    let uny = if nlen > 0.00001 { ny / nlen } else { 0.0 }
+                    let unz = if nlen > 0.00001 { nz / nlen } else { 1.0 }
+                    let (cr, cg, cb) = shade_pixel(unx, uny, unz, mat, vx, vy, vz)
+                    let p3 = idx * 3u64
+                    rgb[p3] = cr
+                    rgb[p3 + 1u64] = cg
+                    rgb[p3 + 2u64] = cb
+                }
+            }
+            px = px + 1u64
+        }
+        py = py + 1u64
+    }
+}
+
+// Render a revolved 3D model directly to PNG bytes (zero external deps, pure Blood!).
+pub fn render_revolve_png(
+    raw_profile: Vec<strata.primitives.ProfilePt>,
+    mat: RenderMat,
+    width: u64,
+    height: u64,
+    segs: u64
+) -> Vec<u8> {
+    let profile = strata.primitives.smooth_profile(raw_profile, 2u64)
+    let n_prof = profile.len()
+
+    // Compute bounds to auto-frame model cleanly in viewport
+    let max_r: f64 = 0.01
+    let min_z: f64 = 999.0
+    let max_z: f64 = 0.0 - 999.0
+    let k: u64 = 0u64
+    while k < n_prof {
+        let pt = profile[k]
+        if pt.r > max_r { max_r = pt.r }
+        if pt.z < min_z { min_z = pt.z }
+        if pt.z > max_z { max_z = pt.z }
+        k = k + 1u64
+    }
+    let cz = 0.5 * (min_z + max_z)
+    let span = max_r * 2.2
+    let hspan = max_z - min_z
+    if hspan > span { span = hspan }
+    let scale = (if width < height { width } else { height }).to_f64() * 0.72 / span
+
+    // Studio backdrop with soft radial vignette + contact shadow under base
+    let npix = width * height
+    let rgb = Vec.new<u8>()
+    let zbuf = Vec.new<f64>()
+    let hy_f = height.to_f64() * 0.5
+    let hx_f = width.to_f64() * 0.5
+    let y: u64 = 0u64
+    while y < height {
+        let dy = (y.to_f64() - hy_f) / hy_f
+        let x: u64 = 0u64
+        while x < width {
+            let dx = (x.to_f64() - hx_f) / hx_f
+            let dist2 = dx * dx + dy * dy
+            let bg = 0.94 - 0.14 * dist2
+            // Soft elliptical ground contact shadow
+            let sdx = dx / 0.42
+            let sdy = (dy - 0.48) / 0.10
+            let sd2 = sdx * sdx + sdy * sdy
+            let shadow = if sd2 < 1.8 { 0.18 * (1.0 - sd2 / 1.8) } else { 0.0 }
+            let val = bg - shadow
+            let b_r = to_u8_srgb(val)
+            let b_g = to_u8_srgb(val + 0.005)
+            let b_b = to_u8_srgb(val + 0.015)
+            rgb.push(b_r); rgb.push(b_g); rgb.push(b_b)
+            zbuf.push(0.0 - 9999.0)
+            x = x + 1u64
+        }
+        y = y + 1u64
+    }
+
+    // Precompute analytical outward radial/axial profile normals
+    let nr_arr = Vec.new<f64>()
+    let nz_arr = Vec.new<f64>()
+    let ni: u64 = 0u64
+    while ni < n_prof {
+        let prev = if ni > 0u64 { profile[ni - 1u64] } else { profile[0] }
+        let next = if ni + 1u64 < n_prof { profile[ni + 1u64] } else { profile[n_prof - 1u64] }
+        let dr = next.r - prev.r
+        let dz = next.z - prev.z
+        let len = fast_sqrt(dz * dz + dr * dr)
+        if len > 0.000000001 {
+            nr_arr.push(dz / len)
+            nz_arr.push((0.0 - dr) / len)
+        } else {
+            nr_arr.push(1.0)
+            nz_arr.push(0.0)
+        }
+        ni = ni + 1u64
+    }
+
+    // 3/4 studio camera tilt (rotates around X so user sees inside cup/vase/bowl!)
+    let tilt = 0.44 // ~25 deg downward look
+    let ct = strata.math.fast_cos(tilt)
+    let st = strata.math.fast_sin(tilt)
+    // View direction in world space (from origin toward camera at (0, -ct, st))
+    let vx = 0.0
+    let vy = 0.0 - ct
+    let vz = st
+
+    let dtheta = strata.math.TWO_PI / segs.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let cx = 1.0
+    let sy = 0.0
+
+    let si: u64 = 0u64
+    while si < segs {
+        let ncx = cx * cd - sy * sd
+        let nsy = sy * cd + cx * sd
+        if (si & 31u64) == 31u64 {
+            let sc = strata.math.renorm_unit_pair_scale(ncx, nsy)
+            ncx = ncx * sc
+            nsy = nsy * sc
+        }
+        let pi: u64 = 0u64
+        while pi + 1u64 < n_prof {
+            let p0 = profile[pi]
+            let p1 = profile[pi + 1u64]
+            let nr0 = nr_arr[pi]; let nz0 = nz_arr[pi]
+            let nr1 = nr_arr[pi + 1u64]; let nz1 = nz_arr[pi + 1u64]
+
+            // 4 corners in world space
+            let x00 = p0.r * cx;  let y00 = p0.r * sy;  let z00 = p0.z - cz
+            let x10 = p0.r * ncx; let y10 = p0.r * nsy; let z10 = p0.z - cz
+            let x11 = p1.r * ncx; let y11 = p1.r * nsy; let z11 = p1.z - cz
+            let x01 = p1.r * cx;  let y01 = p1.r * sy;  let z01 = p1.z - cz
+
+            // Project (screen_x, screen_y, depth)
+            let sx00 = hx_f + x00 * scale; let sy00 = hy_f - (z00 * ct + y00 * st) * scale; let d00 = z00 * st - y00 * ct
+            let sx10 = hx_f + x10 * scale; let sy10 = hy_f - (z10 * ct + y10 * st) * scale; let d10 = z10 * st - y10 * ct
+            let sx11 = hx_f + x11 * scale; let sy11 = hy_f - (z11 * ct + y11 * st) * scale; let d11 = z11 * st - y11 * ct
+            let sx01 = hx_f + x01 * scale; let sy01 = hy_f - (z01 * ct + y01 * st) * scale; let d01 = z01 * st - y01 * ct
+
+            raster_tri(width, height, mut rgb, mut zbuf,
+                sx00, sy00, d00, nr0 * cx, nr0 * sy, nz0,
+                sx10, sy10, d10, nr0 * ncx, nr0 * nsy, nz0,
+                sx11, sy11, d11, nr1 * ncx, nr1 * nsy, nz1,
+                mat, vx, vy, vz)
+            raster_tri(width, height, mut rgb, mut zbuf,
+                sx00, sy00, d00, nr0 * cx, nr0 * sy, nz0,
+                sx11, sy11, d11, nr1 * ncx, nr1 * nsy, nz1,
+                sx01, sy01, d01, nr1 * cx, nr1 * sy, nz1,
+                mat, vx, vy, vz)
+
+            pi = pi + 1u64
+        }
+        cx = ncx
+        sy = nsy
+        si = si + 1u64
+    }
+
+    encode_png_rgb(width, height, rgb)
+}
+
+pub fn mat_porcelain() -> RenderMat {
+    RenderMat { r: 0.90, g: 0.87, b: 0.82, spec: 0.42, shininess: 48.0 }
+}
+
+pub fn mat_terracotta() -> RenderMat {
+    RenderMat { r: 0.72, g: 0.34, b: 0.22, spec: 0.14, shininess: 14.0 }
+}
+
+pub fn mat_brushed_brass() -> RenderMat {
+    RenderMat { r: 0.84, g: 0.64, b: 0.26, spec: 0.78, shininess: 42.0 }
+}
+
+pub fn mat_slate_stoneware() -> RenderMat {
+    RenderMat { r: 0.28, g: 0.34, b: 0.40, spec: 0.32, shininess: 28.0 }
+}
+
+test "pure blood png encoder emits valid PNG signature" {
+    let px = Vec.new<u8>()
+    px.push(255u8); px.push(0u8); px.push(0u8)
+    px.push(0u8); px.push(255u8); px.push(0u8)
+    let png = encode_png_rgb(2u64, 1u64, px)
+    assert png[0] == 137u8 && png[1] == 80u8 && png[2] == 78u8 && png[3] == 71u8
+    assert png.len() > 50u64
+}
