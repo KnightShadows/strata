@@ -59,3 +59,7 @@ Measured on Windows with the exact same 12-ring hollow cup profile (`V=578`, `F=
 - `blood/audit.jsonl` — Append-only `BloodPort` audit trail
 - `models/` — Generated watertight `.obj`, `.stl`, `.mtl`, and `.png` models (`cup`, `vase`, `pawn`, `bowl`)
 - `docs/PORTING.md` — Complete 30-unit verification matrix
+
+## License
+
+See [`LICENSE`](LICENSE) for `strata` and [`LICENSE-3RD-PARTY`](LICENSE-3RD-PARTY) for the upstream MIT license of [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta).
