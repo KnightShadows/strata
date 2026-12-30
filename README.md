@@ -26,8 +26,8 @@ This project is an updated version in pure Blood of [`wrong-nebula/sculta`](http
   <img src="models/city_native.png" alt="strata realistic 3D game city map" width="680">
 </p>
 
-A complete **3×3 block, 221-object** modern downtown game map (`V=13973, F=21836`, `NM=0, B=0`) generated &amp; rendered natively at **`1200×800` in `36.83 ms` median** (`34.70 ms` min) by `strata.exe` ([`src/city.blood`](src/city.blood)): **32 buildings** (25 skyscrapers, helipad towers &amp; mid-rises + 7 street kiosks), **24 vehicles**, **48 trees**, **32 streetlights**, **16 traffic signals**, **36 safety bollards**, **16 park/plaza benches**, and **17 rooftop water towers &amp; central park monument**.
-Files: [`city.obj`](models/city.obj) · [`city.mtl`](models/city.mtl) · [`city_native.png`](models/city_native.png) (`305 KB`)
+A complete **3×3 block, 235 separate-object** modern downtown game map (`V=13973, F=21836`, `NM=0, B=0`) generated &amp; rendered natively at **`1200×800` in `36.83 ms` median** (`34.70 ms` min) by `strata.exe` ([`src/city.blood`](src/city.blood)): **32 buildings** (25 skyscrapers, helipad towers &amp; mid-rises + 7 street kiosks), **24 vehicles**, **48 trees**, **32 streetlights**, **16 traffic signals**, **36 safety bollards**, **16 park/plaza benches**, **16 rooftop water towers**, **central park fountain &amp; plaza**, plus roads, sidewalks, lane markings &amp; crosswalks — exported both as 235 named `o <name>` objects inside [`city.obj`](models/city.obj) and as **235 standalone files** under [`models/objects/`](models/objects/).
+Files: [`city.obj`](models/city.obj) · [`models/objects/`](models/objects/) (`235` `.obj` files) · [`city.mtl`](models/city.mtl) · [`city_native.png`](models/city_native.png) (`305 KB`)
 
 ## Benchmark (`strata` vs `sculta`)
 
@@ -99,7 +99,7 @@ Valid segment counts for `cup`, `vase`, `pawn`, `bowl` (and `*_stl`) are integer
 ## Layout
 
 - `package.blood` + `src/` — Unified pure-Blood `strata` package (`math.blood`, `primitives.blood`, `export.blood`, `city.blood`, `render.blood`, `main.blood`)
-- `models/` — Native `strata.exe`-generated `.obj`, `.stl` (`solid strata_*`), `.mtl`, and compressed `.png` renders (`city`, `cup`, `vase`, `pawn`, `bowl`)
+- `models/` — Native `strata.exe`-generated `.obj`, `.stl` (`solid strata_*`), `.mtl`, and compressed `.png` renders (`city`, `cup`, `vase`, `pawn`, `bowl`), plus `models/objects/` (**235** separate city `.obj` files)
 - `blood/strata_*` — 30 standalone `BloodPort` scaffolding/contract units (not yet linked into `src/`; currently use seed cases awaiting real oracle differential recording)
 - `docs/PORTING.md` — Porting status matrix
 - `.github/workflows/ci.yml` & `release.yml` — Push/PR verification and multi-platform release workflows

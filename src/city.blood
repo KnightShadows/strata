@@ -264,19 +264,47 @@ fn add_water_tower(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64) {
     add_cone(mut tris, cx, cy, z0 + 0.30, 0.125, 0.09, 8u64, 5u8)
 }
 
-pub fn build_city() -> Vec<Tri> {
+pub struct ObjSpan {
+    pub name: str,
+    pub start: u64,
+    pub end: u64,
+}
+
+pub struct CityScene {
+    pub tris: Vec<Tri>,
+    pub objects: Vec<ObjSpan>,
+}
+
+fn mark(mut objects: Vec<ObjSpan>, name: str, start: u64, end: u64) {
+    if end > start {
+        objects.push(ObjSpan { name: name.clone(), start: start, end: end })
+    }
+}
+
+pub fn build_city_scene() -> CityScene {
     let tris = Vec.new<Tri>()
+    let objects = Vec.new<ObjSpan>()
+    let s: u64 = 0u64
 
     // Large 3x3 city slab (subbase earth + full asphalt road network)
+    s = tris.len()
     add_box(mut tris, 0.0, 0.0, -0.36, 12.6, 12.6, 0.34, 17u8)
+    mark(mut objects, "ground_subbase", s, tris.len())
+
+    s = tris.len()
     add_box(mut tris, 0.0, 0.0, -0.02, 12.6, 12.6, 0.025, 0u8)
+    mark(mut objects, "road_asphalt", s, tris.len())
 
     // 9 raised concrete sidewalk city blocks (3x3 grid at -3.9, 0.0, +3.9)
+    let block_idx: u64 = 1u64
     let bx: f64 = -3.9
     while bx <= 3.95 {
         let by: f64 = -3.9
         while by <= 3.95 {
+            s = tris.len()
             add_box(mut tris, bx, by, 0.0, 2.84, 2.84, 0.06, 1u8)
+            mark(mut objects, "sidewalk_block_$block_idx", s, tris.len())
+            block_idx = block_idx + 1u64
             by = by + 3.9
         }
         bx = bx + 3.9
@@ -286,6 +314,7 @@ pub fn build_city() -> Vec<Tri> {
     let av_list = Vec.new<f64>()
     av_list.push(-1.95)
     av_list.push(1.95)
+    s = tris.len()
     let ai: u64 = 0u64
     while ai < 2u64 {
         let av = av_list[ai]
@@ -300,232 +329,246 @@ pub fn build_city() -> Vec<Tri> {
         }
         ai = ai + 1u64
     }
+    mark(mut objects, "lane_markings", s, tris.len())
 
     // Zebra pedestrian crosswalks at all 4 main intersections
+    s = tris.len()
     let ix: u64 = 0u64
     while ix < 2u64 {
         let ax = av_list[ix]
         let iy: u64 = 0u64
         while iy < 2u64 {
             let ay = av_list[iy]
-            let s: f64 = -0.38
-            while s <= 0.40 {
-                add_box(mut tris, ax + s, ay + 0.68, 0.008, 0.10, 0.28, 0.006, 2u8)
-                add_box(mut tris, ax + s, ay - 0.68, 0.008, 0.10, 0.28, 0.006, 2u8)
-                add_box(mut tris, ax + 0.68, ay + s, 0.008, 0.28, 0.10, 0.006, 2u8)
-                add_box(mut tris, ax - 0.68, ay + s, 0.008, 0.28, 0.10, 0.006, 2u8)
-                s = s + 0.24
+            let sw: f64 = -0.38
+            while sw <= 0.40 {
+                add_box(mut tris, ax + sw, ay + 0.68, 0.008, 0.10, 0.28, 0.006, 2u8)
+                add_box(mut tris, ax + sw, ay - 0.68, 0.008, 0.10, 0.28, 0.006, 2u8)
+                add_box(mut tris, ax + 0.68, ay + sw, 0.008, 0.28, 0.10, 0.006, 2u8)
+                add_box(mut tris, ax - 0.68, ay + sw, 0.008, 0.28, 0.10, 0.006, 2u8)
+                sw = sw + 0.24
             }
             iy = iy + 1u64
         }
         ix = ix + 1u64
     }
+    mark(mut objects, "crosswalks", s, tris.len())
 
     // === 1. NW Block (-3.9, +3.9): 3 Financial Skyscrapers ===
-    add_skyscraper(mut tris, -3.55,  4.10, 1.08, 1.02, 3.20, 4u8, 11u64, true)
-    add_skyscraper(mut tris, -4.68,  3.50, 0.86, 1.05, 2.15, 8u8, 7u64, false)
-    add_midrise(mut tris,    -3.75,  2.95, 1.10, 0.72, 1.35, 7u8, 4u64)
+    s = tris.len(); add_skyscraper(mut tris, -3.55,  4.10, 1.08, 1.02, 3.20, 4u8, 11u64, true); mark(mut objects, "building_01_skyscraper_nw_a", s, tris.len())
+    s = tris.len(); add_skyscraper(mut tris, -4.68,  3.50, 0.86, 1.05, 2.15, 8u8, 7u64, false); mark(mut objects, "building_02_skyscraper_nw_b", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,    -3.75,  2.95, 1.10, 0.72, 1.35, 7u8, 4u64);         mark(mut objects, "building_03_midrise_nw", s, tris.len())
 
     // === 2. North Block (0.0, +3.9): 4 Commercial Buildings ===
-    add_skyscraper(mut tris, -0.58,  4.12, 0.96, 0.96, 2.65, 4u8, 9u64, false)
-    add_midrise(mut tris,     0.64,  4.10, 0.94, 0.98, 1.75, 6u8, 6u64)
-    add_midrise(mut tris,    -0.58,  3.00, 0.98, 0.76, 1.28, 7u8, 4u64)
-    add_midrise(mut tris,     0.62,  3.00, 0.94, 0.78, 1.52, 8u8, 5u64)
+    s = tris.len(); add_skyscraper(mut tris, -0.58,  4.12, 0.96, 0.96, 2.65, 4u8, 9u64, false); mark(mut objects, "building_04_skyscraper_n", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,     0.64,  4.10, 0.94, 0.98, 1.75, 6u8, 6u64);        mark(mut objects, "building_05_midrise_n_a", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,    -0.58,  3.00, 0.98, 0.76, 1.28, 7u8, 4u64);        mark(mut objects, "building_06_midrise_n_b", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,     0.62,  3.00, 0.94, 0.78, 1.52, 8u8, 5u64);        mark(mut objects, "building_07_midrise_n_c", s, tris.len())
 
     // === 3. NE Block (+3.9, +3.9): 3 Helipad & Office Towers ===
-    add_helipad_tower(mut tris, 3.65,  4.10, 1.06, 1.06, 2.40)
-    add_midrise(mut tris,       4.72,  3.35, 0.82, 1.18, 1.58, 6u8, 5u64)
-    add_midrise(mut tris,       3.55,  2.98, 1.08, 0.72, 1.20, 4u8, 4u64)
+    s = tris.len(); add_helipad_tower(mut tris, 3.65,  4.10, 1.06, 1.06, 2.40);           mark(mut objects, "building_08_helipad_ne", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,       4.72,  3.35, 0.82, 1.18, 1.58, 6u8, 5u64); mark(mut objects, "building_09_midrise_ne_a", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,       3.55,  2.98, 1.08, 0.72, 1.20, 4u8, 4u64); mark(mut objects, "building_10_midrise_ne_b", s, tris.len())
 
     // === 4. West Block (-3.9, 0.0): 3 Corporate Buildings ===
-    add_skyscraper(mut tris, -4.10,  0.48, 1.04, 0.98, 2.55, 8u8, 8u64, true)
-    add_midrise(mut tris,    -3.10, -0.46, 0.92, 0.92, 1.44, 6u8, 5u64)
-    add_midrise(mut tris,    -4.42, -0.58, 0.88, 0.82, 1.12, 7u8, 3u64)
+    s = tris.len(); add_skyscraper(mut tris, -4.10,  0.48, 1.04, 0.98, 2.55, 8u8, 8u64, true); mark(mut objects, "building_11_skyscraper_w", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,    -3.10, -0.46, 0.92, 0.92, 1.44, 6u8, 5u64);       mark(mut objects, "building_12_midrise_w_a", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,    -4.42, -0.58, 0.88, 0.82, 1.12, 7u8, 3u64);       mark(mut objects, "building_13_midrise_w_b", s, tris.len())
 
     // === 5. Center Block (0.0, 0.0): Central City Park Plaza ===
+    s = tris.len()
     add_box(mut tris, 0.0, 0.0, 0.06, 2.48, 2.48, 0.025, 3u8)
     add_box(mut tris, 0.0, 0.0, 0.085, 2.48, 0.34, 0.015, 1u8)
     add_box(mut tris, 0.0, 0.0, 0.085, 0.34, 2.48, 0.015, 1u8)
+    mark(mut objects, "park_plaza", s, tris.len())
+    s = tris.len()
     add_cylinder(mut tris, 0.0, 0.0, 0.09, 0.46, 0.13, 18u64, 5u8)
     add_cylinder(mut tris, 0.0, 0.0, 0.21, 0.36, 0.03, 18u64, 4u8)
     add_cone(mut tris, 0.0, 0.0, 0.23, 0.13, 0.72, 8u64, 5u8)
-    add_city_tree(mut tris, -0.78,  0.78, 1.10)
-    add_city_tree(mut tris,  0.78,  0.78, 1.00)
-    add_city_tree(mut tris, -0.78, -0.78, 1.05)
-    add_city_tree(mut tris,  0.78, -0.78, 0.95)
-    add_city_tree(mut tris, -0.92,  0.0,  0.80)
-    add_city_tree(mut tris,  0.92,  0.0,  0.85)
+    mark(mut objects, "park_fountain_monument", s, tris.len())
+
+    let tree_idx: u64 = 1u64
+    s = tris.len(); add_city_tree(mut tris, -0.78,  0.78, 1.10); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  0.78,  0.78, 1.00); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris, -0.78, -0.78, 1.05); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  0.78, -0.78, 0.95); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris, -0.92,  0.0,  0.80); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  0.92,  0.0,  0.85); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
 
     // === 6. East Block (+3.9, 0.0): 3 Tall Towers & Retail ===
-    add_skyscraper(mut tris,  4.12,  0.38, 1.02, 1.00, 2.75, 4u8, 9u64, true)
-    add_midrise(mut tris,     3.12, -0.52, 0.92, 0.88, 1.38, 7u8, 4u64)
-    add_midrise(mut tris,     4.42, -0.58, 0.88, 0.82, 1.60, 6u8, 5u64)
+    s = tris.len(); add_skyscraper(mut tris,  4.12,  0.38, 1.02, 1.00, 2.75, 4u8, 9u64, true); mark(mut objects, "building_14_skyscraper_e", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,     3.12, -0.52, 0.92, 0.88, 1.38, 7u8, 4u64);       mark(mut objects, "building_15_midrise_e_a", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,     4.42, -0.58, 0.88, 0.82, 1.60, 6u8, 5u64);       mark(mut objects, "building_16_midrise_e_b", s, tris.len())
 
     // === 7. SW Block (-3.9, -3.9): 3 Residential Mid-Rises ===
-    add_skyscraper(mut tris, -4.18, -3.55, 0.98, 0.96, 2.05, 4u8, 7u64, false)
-    add_midrise(mut tris,    -3.12, -4.25, 0.92, 1.04, 1.46, 6u8, 5u64)
-    add_midrise(mut tris,    -4.38, -4.65, 0.96, 0.72, 1.05, 7u8, 3u64)
+    s = tris.len(); add_skyscraper(mut tris, -4.18, -3.55, 0.98, 0.96, 2.05, 4u8, 7u64, false); mark(mut objects, "building_17_skyscraper_sw", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,    -3.12, -4.25, 0.92, 1.04, 1.46, 6u8, 5u64);        mark(mut objects, "building_18_midrise_sw_a", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,    -4.38, -4.65, 0.96, 0.72, 1.05, 7u8, 3u64);        mark(mut objects, "building_19_midrise_sw_b", s, tris.len())
 
     // === 8. South Block (0.0, -3.9): 3 Downtown Towers ===
-    add_skyscraper(mut tris, -0.42, -3.72, 1.12, 1.02, 2.88, 8u8, 9u64, true)
-    add_midrise(mut tris,     0.74, -3.45, 0.84, 0.98, 1.56, 4u8, 5u64)
-    add_midrise(mut tris,     0.32, -4.68, 1.28, 0.72, 1.15, 7u8, 4u64)
+    s = tris.len(); add_skyscraper(mut tris, -0.42, -3.72, 1.12, 1.02, 2.88, 8u8, 9u64, true); mark(mut objects, "building_20_skyscraper_s", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,     0.74, -3.45, 0.84, 0.98, 1.56, 4u8, 5u64);       mark(mut objects, "building_21_midrise_s_a", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,     0.32, -4.68, 1.28, 0.72, 1.15, 7u8, 4u64);       mark(mut objects, "building_22_midrise_s_b", s, tris.len())
 
     // === 9. SE Block (+3.9, -3.9): 3 Helipad & Downtown Buildings ===
-    add_helipad_tower(mut tris, 3.68, -3.65, 1.06, 1.06, 1.88)
-    add_midrise(mut tris,       4.72, -4.22, 0.82, 1.14, 1.32, 6u8, 4u64)
-    add_midrise(mut tris,       3.48, -4.75, 1.10, 0.68, 0.98, 7u8, 3u64)
+    s = tris.len(); add_helipad_tower(mut tris, 3.68, -3.65, 1.06, 1.06, 1.88);           mark(mut objects, "building_23_helipad_se", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,       4.72, -4.22, 0.82, 1.14, 1.32, 6u8, 4u64); mark(mut objects, "building_24_midrise_se_a", s, tris.len())
+    s = tris.len(); add_midrise(mut tris,       3.48, -4.75, 1.10, 0.68, 0.98, 7u8, 3u64); mark(mut objects, "building_25_midrise_se_b", s, tris.len())
 
-    // === 12 Street Cars driving along the 4 avenues + 12 more traffic/parked cars (24 total) ===
-    add_car_x(mut tris, -3.85,  2.24, 12u8)
-    add_car_x(mut tris, -0.20,  1.66, 13u8)
-    add_car_x(mut tris,  3.75,  2.24, 14u8)
-    add_car_x(mut tris, -3.65, -1.66, 13u8)
-    add_car_x(mut tris,  0.45, -2.24, 12u8)
-    add_car_x(mut tris,  3.95, -1.66, 14u8)
-    add_car_x(mut tris, -5.05,  2.24, 13u8)
-    add_car_x(mut tris,  0.85,  1.66, 14u8)
-    add_car_x(mut tris,  4.95,  2.24, 12u8)
-    add_car_x(mut tris, -4.90, -1.66, 14u8)
-    add_car_x(mut tris, -0.80, -2.24, 13u8)
-    add_car_x(mut tris,  5.05, -1.66, 12u8)
-    add_car_y(mut tris, -1.66,  3.80, 14u8)
-    add_car_y(mut tris, -2.24, -0.15, 12u8)
-    add_car_y(mut tris, -1.66, -3.90, 13u8)
-    add_car_y(mut tris,  2.24,  3.70, 12u8)
-    add_car_y(mut tris,  1.66,  0.20, 14u8)
-    add_car_y(mut tris,  2.24, -3.75, 13u8)
-    add_car_y(mut tris, -1.66,  5.00, 12u8)
-    add_car_y(mut tris, -2.24,  0.90, 13u8)
-    add_car_y(mut tris, -1.66, -5.00, 14u8)
-    add_car_y(mut tris,  2.24,  4.95, 13u8)
-    add_car_y(mut tris,  1.66, -0.85, 12u8)
-    add_car_y(mut tris,  2.24, -4.95, 14u8)
+    // === 24 Vehicles ===
+    let car_idx: u64 = 1u64
+    s = tris.len(); add_car_x(mut tris, -3.85,  2.24, 12u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris, -0.20,  1.66, 13u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris,  3.75,  2.24, 14u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris, -3.65, -1.66, 13u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris,  0.45, -2.24, 12u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris,  3.95, -1.66, 14u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris, -5.05,  2.24, 13u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris,  0.85,  1.66, 14u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris,  4.95,  2.24, 12u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris, -4.90, -1.66, 14u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris, -0.80, -2.24, 13u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_x(mut tris,  5.05, -1.66, 12u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris, -1.66,  3.80, 14u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris, -2.24, -0.15, 12u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris, -1.66, -3.90, 13u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris,  2.24,  3.70, 12u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris,  1.66,  0.20, 14u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris,  2.24, -3.75, 13u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris, -1.66,  5.00, 12u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris, -2.24,  0.90, 13u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris, -1.66, -5.00, 14u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris,  2.24,  4.95, 13u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris,  1.66, -0.85, 12u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
+    s = tris.len(); add_car_y(mut tris,  2.24, -4.95, 14u8); mark(mut objects, "car_$car_idx", s, tris.len()); car_idx = car_idx + 1u64
 
-    // === 7 Corner Kiosks / Cafes (bringing total buildings to 32) ===
-    add_kiosk(mut tris, -2.75,  2.75, 12u8)
-    add_kiosk(mut tris,  2.75,  2.75, 4u8)
-    add_kiosk(mut tris, -2.75, -2.75, 15u8)
-    add_kiosk(mut tris,  2.75, -2.75, 6u8)
-    add_kiosk(mut tris,  0.95,  0.95, 12u8)
-    add_kiosk(mut tris, -0.95, -0.95, 4u8)
-    add_kiosk(mut tris,  0.95, -0.95, 15u8)
+    // === 7 Corner Kiosks / Cafes ===
+    s = tris.len(); add_kiosk(mut tris, -2.75,  2.75, 12u8); mark(mut objects, "kiosk_1", s, tris.len())
+    s = tris.len(); add_kiosk(mut tris,  2.75,  2.75, 4u8);  mark(mut objects, "kiosk_2", s, tris.len())
+    s = tris.len(); add_kiosk(mut tris, -2.75, -2.75, 15u8); mark(mut objects, "kiosk_3", s, tris.len())
+    s = tris.len(); add_kiosk(mut tris,  2.75, -2.75, 6u8);  mark(mut objects, "kiosk_4", s, tris.len())
+    s = tris.len(); add_kiosk(mut tris,  0.95,  0.95, 12u8); mark(mut objects, "kiosk_5", s, tris.len())
+    s = tris.len(); add_kiosk(mut tris, -0.95, -0.95, 4u8);  mark(mut objects, "kiosk_6", s, tris.len())
+    s = tris.len(); add_kiosk(mut tris,  0.95, -0.95, 15u8); mark(mut objects, "kiosk_7", s, tris.len())
 
-    // === 42 Additional Boulevard, Avenue & Plaza Trees (48 total with 6 in Central Park) ===
+    // === 42 Additional Boulevard, Avenue & Plaza Trees (48 total) ===
     let t_outer = Vec.new<f64>()
     t_outer.push(-5.15); t_outer.push(-2.65); t_outer.push(-0.65); t_outer.push(0.65); t_outer.push(2.65); t_outer.push(5.15)
     let toi: u64 = 0u64
     while toi < t_outer.len() {
         let p = t_outer[toi]
-        add_city_tree(mut tris, p,     5.12, 0.72)
-        add_city_tree(mut tris, p,    -5.12, 0.70)
-        add_city_tree(mut tris,  5.12, p,    0.72)
-        add_city_tree(mut tris, -5.12, p,    0.70)
+        s = tris.len(); add_city_tree(mut tris, p,     5.12, 0.72); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+        s = tris.len(); add_city_tree(mut tris, p,    -5.12, 0.70); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+        s = tris.len(); add_city_tree(mut tris,  5.12, p,    0.72); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+        s = tris.len(); add_city_tree(mut tris, -5.12, p,    0.70); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
         toi = toi + 1u64
     }
-    // 18 inner avenue median/sidewalk trees
-    add_city_tree(mut tris, -2.66,  0.95, 0.62)
-    add_city_tree(mut tris, -2.66,  0.00, 0.58)
-    add_city_tree(mut tris, -2.66, -0.95, 0.62)
-    add_city_tree(mut tris,  2.66,  0.95, 0.62)
-    add_city_tree(mut tris,  2.66,  0.00, 0.58)
-    add_city_tree(mut tris,  2.66, -0.95, 0.62)
-    add_city_tree(mut tris, -0.95,  2.66, 0.62)
-    add_city_tree(mut tris,  0.00,  2.66, 0.58)
-    add_city_tree(mut tris,  0.95,  2.66, 0.62)
-    add_city_tree(mut tris, -0.95, -2.66, 0.62)
-    add_city_tree(mut tris,  0.00, -2.66, 0.58)
-    add_city_tree(mut tris,  0.95, -2.66, 0.62)
-    add_city_tree(mut tris, -1.08,  1.08, 0.64)
-    add_city_tree(mut tris,  1.08,  1.08, 0.64)
-    add_city_tree(mut tris, -1.08, -1.08, 0.64)
-    add_city_tree(mut tris,  1.08, -1.08, 0.64)
-    add_city_tree(mut tris,  0.00,  1.05, 0.60)
-    add_city_tree(mut tris,  0.00, -1.05, 0.60)
+    s = tris.len(); add_city_tree(mut tris, -2.66,  0.95, 0.62); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris, -2.66,  0.00, 0.58); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris, -2.66, -0.95, 0.62); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  2.66,  0.95, 0.62); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  2.66,  0.00, 0.58); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  2.66, -0.95, 0.62); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris, -0.95,  2.66, 0.62); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  0.00,  2.66, 0.58); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  0.95,  2.66, 0.62); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris, -0.95, -2.66, 0.62); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  0.00, -2.66, 0.58); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  0.95, -2.66, 0.62); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris, -1.08,  1.08, 0.64); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  1.08,  1.08, 0.64); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris, -1.08, -1.08, 0.64); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  1.08, -1.08, 0.64); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  0.00,  1.05, 0.60); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
+    s = tris.len(); add_city_tree(mut tris,  0.00, -1.05, 0.60); mark(mut objects, "tree_$tree_idx", s, tris.len()); tree_idx = tree_idx + 1u64
 
-    // === 16 Rooftop Water Towers (bringing total rooftop/landmark props to 24+) ===
-    add_water_tower(mut tris, -3.55,  2.95, 1.56)
-    add_water_tower(mut tris,  0.64,  4.10, 1.96)
-    add_water_tower(mut tris, -0.58,  3.00, 1.49)
-    add_water_tower(mut tris,  0.62,  3.00, 1.73)
-    add_water_tower(mut tris,  4.72,  3.35, 1.79)
-    add_water_tower(mut tris,  3.55,  2.98, 1.41)
-    add_water_tower(mut tris, -3.10, -0.46, 1.65)
-    add_water_tower(mut tris, -4.42, -0.58, 1.33)
-    add_water_tower(mut tris,  3.12, -0.52, 1.59)
-    add_water_tower(mut tris,  4.42, -0.58, 1.81)
-    add_water_tower(mut tris, -3.12, -4.25, 1.67)
-    add_water_tower(mut tris, -4.38, -4.65, 1.26)
-    add_water_tower(mut tris,  0.74, -3.45, 1.77)
-    add_water_tower(mut tris,  0.32, -4.68, 1.36)
-    add_water_tower(mut tris,  4.72, -4.22, 1.53)
-    add_water_tower(mut tris,  3.48, -4.75, 1.19)
+    // === 16 Rooftop Water Towers ===
+    let wt_idx: u64 = 1u64
+    s = tris.len(); add_water_tower(mut tris, -3.55,  2.95, 1.56); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  0.64,  4.10, 1.96); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris, -0.58,  3.00, 1.49); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  0.62,  3.00, 1.73); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  4.72,  3.35, 1.79); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  3.55,  2.98, 1.41); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris, -3.10, -0.46, 1.65); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris, -4.42, -0.58, 1.33); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  3.12, -0.52, 1.59); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  4.42, -0.58, 1.81); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris, -3.12, -4.25, 1.67); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris, -4.38, -4.65, 1.26); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  0.74, -3.45, 1.77); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  0.32, -4.68, 1.36); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  4.72, -4.22, 1.53); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
+    s = tris.len(); add_water_tower(mut tris,  3.48, -4.75, 1.19); mark(mut objects, "water_tower_$wt_idx", s, tris.len()); wt_idx = wt_idx + 1u64
 
     // === 16 Park & Plaza Benches ===
-    add_bench(mut tris, -0.55,  0.22, 0.085, true)
-    add_bench(mut tris,  0.55,  0.22, 0.085, true)
-    add_bench(mut tris, -0.55, -0.22, 0.085, true)
-    add_bench(mut tris,  0.55, -0.22, 0.085, true)
-    add_bench(mut tris,  0.22, -0.55, 0.085, false)
-    add_bench(mut tris,  0.22,  0.55, 0.085, false)
-    add_bench(mut tris, -0.22, -0.55, 0.085, false)
-    add_bench(mut tris, -0.22,  0.55, 0.085, false)
-    add_bench(mut tris, -1.25,  0.35, 0.06,  false)
-    add_bench(mut tris, -1.25, -0.35, 0.06,  false)
-    add_bench(mut tris,  1.25,  0.35, 0.06,  false)
-    add_bench(mut tris,  1.25, -0.35, 0.06,  false)
-    add_bench(mut tris, -0.35,  1.25, 0.06,  true)
-    add_bench(mut tris,  0.35,  1.25, 0.06,  true)
-    add_bench(mut tris, -0.35, -1.25, 0.06,  true)
-    add_bench(mut tris,  0.35, -1.25, 0.06,  true)
+    let bn_idx: u64 = 1u64
+    s = tris.len(); add_bench(mut tris, -0.55,  0.22, 0.085, true);  mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris,  0.55,  0.22, 0.085, true);  mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris, -0.55, -0.22, 0.085, true);  mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris,  0.55, -0.22, 0.085, true);  mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris,  0.22, -0.55, 0.085, false); mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris,  0.22,  0.55, 0.085, false); mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris, -0.22, -0.55, 0.085, false); mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris, -0.22,  0.55, 0.085, false); mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris, -1.25,  0.35, 0.06,  false); mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris, -1.25, -0.35, 0.06,  false); mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris,  1.25,  0.35, 0.06,  false); mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris,  1.25, -0.35, 0.06,  false); mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris, -0.35,  1.25, 0.06,  true);  mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris,  0.35,  1.25, 0.06,  true);  mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris, -0.35, -1.25, 0.06,  true);  mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
+    s = tris.len(); add_bench(mut tris,  0.35, -1.25, 0.06,  true);  mark(mut objects, "bench_$bn_idx", s, tris.len()); bn_idx = bn_idx + 1u64
 
-    // === 32 Modern Streetlights (16 intersections + 16 mid-block avenue lamps) ===
-    // === 16 Traffic Signals (4 per intersection) ===
-    // === 32 Corner Safety Bollards (8 per intersection) + 4 Central Park bollards ===
+    // === 32 Streetlights, 16 Traffic Signals, 36 Safety Bollards ===
+    let sl_idx: u64 = 1u64
+    let sig_idx: u64 = 1u64
+    let bol_idx: u64 = 1u64
     let lx_i: u64 = 0u64
     while lx_i < 2u64 {
         let ax = av_list[lx_i]
         let ly_i: u64 = 0u64
         while ly_i < 2u64 {
             let ay = av_list[ly_i]
-            add_streetlight(mut tris, ax - 0.66, ay - 0.66)
-            add_streetlight(mut tris, ax + 0.66, ay - 0.66)
-            add_streetlight(mut tris, ax - 0.66, ay + 0.66)
-            add_streetlight(mut tris, ax + 0.66, ay + 0.66)
-            // Traffic signals slightly inset from streetlights
-            add_traffic_signal(mut tris, ax - 0.80, ay - 0.58)
-            add_traffic_signal(mut tris, ax + 0.80, ay - 0.58)
-            add_traffic_signal(mut tris, ax - 0.80, ay + 0.58)
-            add_traffic_signal(mut tris, ax + 0.80, ay + 0.58)
-            // Safety bollards guarding crosswalk corners
-            add_bollard(mut tris, ax - 0.58, ay - 0.78)
-            add_bollard(mut tris, ax + 0.58, ay - 0.78)
-            add_bollard(mut tris, ax - 0.58, ay + 0.78)
-            add_bollard(mut tris, ax + 0.58, ay + 0.78)
-            add_bollard(mut tris, ax - 0.78, ay - 0.42)
-            add_bollard(mut tris, ax + 0.78, ay - 0.42)
-            add_bollard(mut tris, ax - 0.78, ay + 0.42)
-            add_bollard(mut tris, ax + 0.78, ay + 0.42)
+            s = tris.len(); add_streetlight(mut tris, ax - 0.66, ay - 0.66); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+            s = tris.len(); add_streetlight(mut tris, ax + 0.66, ay - 0.66); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+            s = tris.len(); add_streetlight(mut tris, ax - 0.66, ay + 0.66); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+            s = tris.len(); add_streetlight(mut tris, ax + 0.66, ay + 0.66); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+
+            s = tris.len(); add_traffic_signal(mut tris, ax - 0.80, ay - 0.58); mark(mut objects, "traffic_signal_$sig_idx", s, tris.len()); sig_idx = sig_idx + 1u64
+            s = tris.len(); add_traffic_signal(mut tris, ax + 0.80, ay - 0.58); mark(mut objects, "traffic_signal_$sig_idx", s, tris.len()); sig_idx = sig_idx + 1u64
+            s = tris.len(); add_traffic_signal(mut tris, ax - 0.80, ay + 0.58); mark(mut objects, "traffic_signal_$sig_idx", s, tris.len()); sig_idx = sig_idx + 1u64
+            s = tris.len(); add_traffic_signal(mut tris, ax + 0.80, ay + 0.58); mark(mut objects, "traffic_signal_$sig_idx", s, tris.len()); sig_idx = sig_idx + 1u64
+
+            s = tris.len(); add_bollard(mut tris, ax - 0.58, ay - 0.78); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+            s = tris.len(); add_bollard(mut tris, ax + 0.58, ay - 0.78); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+            s = tris.len(); add_bollard(mut tris, ax - 0.58, ay + 0.78); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+            s = tris.len(); add_bollard(mut tris, ax + 0.58, ay + 0.78); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+            s = tris.len(); add_bollard(mut tris, ax - 0.78, ay - 0.42); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+            s = tris.len(); add_bollard(mut tris, ax + 0.78, ay - 0.42); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+            s = tris.len(); add_bollard(mut tris, ax - 0.78, ay + 0.42); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+            s = tris.len(); add_bollard(mut tris, ax + 0.78, ay + 0.42); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
             ly_i = ly_i + 1u64
         }
-        // 16 mid-block streetlights along both avenues
-        add_streetlight(mut tris, ax - 0.66,  0.00)
-        add_streetlight(mut tris, ax + 0.66,  0.00)
-        add_streetlight(mut tris, ax - 0.66,  3.90)
-        add_streetlight(mut tris, ax + 0.66, -3.90)
-        add_streetlight(mut tris,  0.00, ax - 0.66)
-        add_streetlight(mut tris,  0.00, ax + 0.66)
-        add_streetlight(mut tris,  3.90, ax - 0.66)
-        add_streetlight(mut tris, -3.90, ax + 0.66)
+        s = tris.len(); add_streetlight(mut tris, ax - 0.66,  0.00); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+        s = tris.len(); add_streetlight(mut tris, ax + 0.66,  0.00); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+        s = tris.len(); add_streetlight(mut tris, ax - 0.66,  3.90); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+        s = tris.len(); add_streetlight(mut tris, ax + 0.66, -3.90); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+        s = tris.len(); add_streetlight(mut tris,  0.00, ax - 0.66); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+        s = tris.len(); add_streetlight(mut tris,  0.00, ax + 0.66); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+        s = tris.len(); add_streetlight(mut tris,  3.90, ax - 0.66); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
+        s = tris.len(); add_streetlight(mut tris, -3.90, ax + 0.66); mark(mut objects, "streetlight_$sl_idx", s, tris.len()); sl_idx = sl_idx + 1u64
         lx_i = lx_i + 1u64
     }
-    // 4 Central Park plaza corner bollards (36 total bollards)
-    add_bollard(mut tris, -1.20,  1.20)
-    add_bollard(mut tris,  1.20,  1.20)
-    add_bollard(mut tris, -1.20, -1.20)
-    add_bollard(mut tris,  1.20, -1.20)
+    s = tris.len(); add_bollard(mut tris, -1.20,  1.20); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+    s = tris.len(); add_bollard(mut tris,  1.20,  1.20); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+    s = tris.len(); add_bollard(mut tris, -1.20, -1.20); mark(mut objects, "bollard_$bol_idx", s, tris.len()); bol_idx = bol_idx + 1u64
+    s = tris.len(); add_bollard(mut tris,  1.20, -1.20); mark(mut objects, "bollard_$bol_idx", s, tris.len())
 
-    tris
+    CityScene { tris: tris, objects: objects }
+}
+
+pub fn build_city() -> Vec<Tri> {
+    build_city_scene().tris
 }
 
 pub fn export_city_mtl() -> str {
@@ -533,28 +576,37 @@ pub fn export_city_mtl() -> str {
 }
 
 pub fn export_city_obj() -> str {
-    let tris = build_city()
+    let scene = build_city_scene()
+    let tris = scene.tris
+    let objs = scene.objects
     let b = std.bytes.Bytes.new()
-    b.push_str("# strata Realistic 3D Game City Map (pure Blood)\nmtllib city.mtl\no strata_city\n")
-    let i: u64 = 0u64
-    while i < tris.len() {
-        let t = tris[i]
-        b.push_str("v ${t.ax} ${t.ay} ${t.az}\n")
-        b.push_str("v ${t.bx} ${t.by} ${t.bz}\n")
-        b.push_str("v ${t.cx} ${t.cy} ${t.cz}\n")
-        i = i + 1u64
-    }
-    let last_mat: u8 = 255u8
-    let j: u64 = 0u64
-    while j < tris.len() {
-        let t = tris[j]
-        if t.mat_id != last_mat {
-            last_mat = t.mat_id
-            b.push_str("usemtl ${mat_name(t.mat_id)}\n")
+    b.push_str("# strata Realistic 3D Game City Map — ${objs.len()} separate objects (pure Blood)\nmtllib city.mtl\n")
+    let v_offset: u64 = 1u64
+    let oi: u64 = 0u64
+    while oi < objs.len() {
+        let obj = objs[oi]
+        b.push_str("o ${obj.name}\n")
+        let i = obj.start
+        while i < obj.end {
+            let t = tris[i]
+            b.push_str("v ${t.ax} ${t.ay} ${t.az}\n")
+            b.push_str("v ${t.bx} ${t.by} ${t.bz}\n")
+            b.push_str("v ${t.cx} ${t.cy} ${t.cz}\n")
+            i = i + 1u64
         }
-        let v0 = j * 3u64 + 1u64
-        b.push_str("f $v0 ${v0 + 1u64} ${v0 + 2u64}\n")
-        j = j + 1u64
+        let last_mat: u8 = 255u8
+        let j = obj.start
+        while j < obj.end {
+            let t = tris[j]
+            if t.mat_id != last_mat {
+                last_mat = t.mat_id
+                b.push_str("usemtl ${mat_name(t.mat_id)}\n")
+            }
+            b.push_str("f $v_offset ${v_offset + 1u64} ${v_offset + 2u64}\n")
+            v_offset = v_offset + 3u64
+            j = j + 1u64
+        }
+        oi = oi + 1u64
     }
     b.to_str() ?? ""
 }
@@ -721,10 +773,13 @@ pub fn render_city_png(width: u64, height: u64) -> Vec<u8> {
 }
 
 test "city builds rich multi-material downtown map" {
-    let tris = build_city()
-    assert tris.len() > 1500u64
+    let scene = build_city_scene()
+    assert scene.tris.len() > 1500u64
+    assert scene.objects.len() >= 200u64
     let obj = export_city_obj()
-    assert obj.contains("o strata_city")
+    assert obj.contains("o building_01_skyscraper_nw_a")
+    assert obj.contains("o car_1")
+    assert obj.contains("o tree_1")
     assert obj.contains("usemtl glass_tower")
     assert obj.contains("usemtl asphalt")
     assert obj.contains("usemtl helipad_yellow")
