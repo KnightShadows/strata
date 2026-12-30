@@ -18,12 +18,13 @@
 
 This project is an updated version in pure Blood of [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta).
 
-**Current status (`0.1.4`):** `strata` exposes **1,000,220 addressable procedural 3D objects** (**220 curated base objects** + **1,000,000 deterministic parametric variants `#0`..`#999999`** in [`src/catalog.blood`](src/catalog.blood)), a `box`, and a **235-object** realistic 3D game `city` map directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders compressed PNG previews using its own Z-buffer software renderer and single-pass Fixed-Huffman RLE DEFLATE encoder ([`src/render.blood`](src/render.blood)).
+**Current status (`0.1.5`):** `strata` provides **220 parametric 3D objects** with **size, shape &amp; material variants (`#0`..`#999999`)** in [`src/catalog.blood`](src/catalog.blood), a `box`, and a **235-object** realistic 3D game `city` map directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders compressed PNG previews using its own Z-buffer software renderer and single-pass Fixed-Huffman RLE DEFLATE encoder ([`src/render.blood`](src/render.blood)). Mesh import, custom user profiles, and CSG booleans are not yet implemented.
 
-## 1,000,220 Procedural 3D Objects ([`src/catalog.blood`](src/catalog.blood))
+## 220 Parametric 3D Objects with Variants ([`src/catalog.blood`](src/catalog.blood))
 
-- **220 curated base objects** across 8 categories (cups, glasses, mugs, bottles, jars, vases, bowls, plates, cookware, chess pieces, lamps, candles, kitchen tools, knobs, funnels, nozzles, pipes, pulleys).
-- **+ 1,000,000 deterministic parametric variants (`#0`..`#999999`)** generated in **O(1)** time with zero bloat — combining the 220 base silhouettes with 4 PBR materials, 10 height scales, 10 width scales, 10 belly/curve ratios, and 10 wall thicknesses. Every variant exports watertight OBJ/STL and renders directly.
+- **220 named base objects** across 8 categories (cups, glasses, mugs, bottles, jars, vases, bowls, plates, cookware, chess pieces, lamps, candles, kitchen tools, knobs, funnels, nozzles, pipes, pulleys).
+- **Parametric variants (`#0`..`#999999`):** deterministic combinations of the 220 base silhouettes with 4 PBR materials, 10 height scales, 10 width scales, 10 belly/curve ratios, and 10 wall thicknesses (note: many IDs share identical geometry differing only by material, so this is a variant address space over the 220 base objects rather than 1M distinct shapes).
+- **Zero self-intersections:** `profile_has_crossing` enforces non-crossing `(r, z)` profiles with wall thickness clamped to `<= 0.42 * min(r)`, verified by unit tests across all **220/220** base objects and 500 sampled variants.
 
 | Category | Count | Examples |
 | --- | :---: | --- |

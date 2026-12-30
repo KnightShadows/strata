@@ -39,74 +39,101 @@ fn build_profile_for(item: CatalogItem) -> (Vec<strata.primitives.ProfilePt>, f6
     let rt = item.r_top
     let h = item.height
     let w = item.wall
-    let iw = if w < 0.015 { 0.015 } else { w }
+    let min_r = rb
+    if rm < min_r { min_r = rm }
+    if rt < min_r { min_r = rt }
+    // Clamp wall thickness relative to minimum outer radius so inner cavity never crosses outer wall.
+    let max_iw = min_r * 0.42
+    let iw = if w < 0.015 { 0.015 } else if w > max_iw { max_iw } else { w }
+    if iw < 0.008 { iw = 0.008 }
 
     if item.shape_kind == 0u8 {
         // Hollow cup / glass / mug / tumbler / bucket
+        let rb2 = rb + (rm - rb) * 0.35
         p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
-        p.push(strata.primitives.ProfilePt { r: rb + (rm - rb) * 0.35, z: h * 0.06 })
+        p.push(strata.primitives.ProfilePt { r: rb2, z: h * 0.06 })
         p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.45 })
         p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.94 })
         p.push(strata.primitives.ProfilePt { r: rt - iw * 0.35, z: h })
         p.push(strata.primitives.ProfilePt { r: rt - iw, z: h * 0.94 })
         p.push(strata.primitives.ProfilePt { r: rm - iw, z: h * 0.45 })
-        let fl = if rb - iw > 0.03 { rb - iw } else { 0.03 }
-        p.push(strata.primitives.ProfilePt { r: fl, z: iw * 1.6 })
-        return (p, 0.0, iw * 1.6)
+        let fl = if rb - iw > 0.012 { rb - iw } else { 0.012 }
+        let fl2 = if rb2 - iw > 0.012 { rb2 - iw } else { 0.012 }
+        let zfl = if iw * 1.2 < h * 0.05 { iw * 1.2 } else { h * 0.05 }
+        p.push(strata.primitives.ProfilePt { r: fl2, z: h * 0.06 })
+        p.push(strata.primitives.ProfilePt { r: fl, z: zfl })
+        return (p, 0.0, zfl)
     }
     if item.shape_kind == 1u8 {
         // Stemmed glass / goblet / flute / martini / chalice / trophy
-        let stem = if rb * 0.18 > 0.025 { rb * 0.18 } else { 0.025 }
+        let raw_stem = if rb * 0.18 > 0.025 { rb * 0.18 } else { 0.025 }
+        let max_stem = rm * 0.45
+        let stem = if raw_stem < max_stem { raw_stem } else { max_stem }
+        let siw = if iw < (rm - stem) * 0.45 { iw } else { (rm - stem) * 0.45 }
+        if siw < 0.008 { siw = 0.008 }
+        let ib = if rm - siw > stem * 1.12 { rm - siw } else { stem * 1.12 }
+        let is_top = if stem * 1.05 < ib { stem * 1.05 } else { ib * 0.85 }
         p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
         p.push(strata.primitives.ProfilePt { r: rb, z: h * 0.04 })
         p.push(strata.primitives.ProfilePt { r: stem * 1.35, z: h * 0.10 })
         p.push(strata.primitives.ProfilePt { r: stem, z: h * 0.42 })
         p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.62 })
         p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.95 })
-        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.35, z: h })
-        p.push(strata.primitives.ProfilePt { r: rt - iw, z: h * 0.95 })
-        let ib = if rm - iw > 0.03 { rm - iw } else { 0.03 }
+        p.push(strata.primitives.ProfilePt { r: rt - siw * 0.35, z: h })
+        p.push(strata.primitives.ProfilePt { r: rt - siw, z: h * 0.95 })
         p.push(strata.primitives.ProfilePt { r: ib, z: h * 0.63 })
-        p.push(strata.primitives.ProfilePt { r: stem * 1.15, z: h * 0.48 })
-        return (p, 0.0, h * 0.48)
+        p.push(strata.primitives.ProfilePt { r: is_top, z: h * 0.49 })
+        return (p, 0.0, h * 0.49)
     }
     if item.shape_kind == 2u8 {
         // Bottle / carafe / decanter / vase / urn / flask
-        let neck = if rt * 0.62 > 0.05 { rt * 0.62 } else { 0.05 }
+        let neck = if rt * 0.62 > 0.045 { rt * 0.62 } else { 0.045 }
+        let niw = if iw < neck * 0.42 { iw } else { neck * 0.42 }
+        if niw < 0.008 { niw = 0.008 }
+        let shoulder = rm * 0.88
+        let ishoulder = if shoulder - niw > 0.015 { shoulder - niw } else { 0.015 }
+        let ineck = if neck - niw > 0.015 { neck - niw } else { 0.015 }
+        let irm = if rm - niw > 0.02 { rm - niw } else { 0.02 }
+        let ifl = if rb - niw > 0.015 { rb - niw } else { 0.015 }
         p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
         p.push(strata.primitives.ProfilePt { r: rb * 1.04, z: h * 0.06 })
         p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.38 })
-        p.push(strata.primitives.ProfilePt { r: rm * 0.88, z: h * 0.62 })
+        p.push(strata.primitives.ProfilePt { r: shoulder, z: h * 0.62 })
         p.push(strata.primitives.ProfilePt { r: neck, z: h * 0.78 })
         p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.96 })
-        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.4, z: h })
-        let ineck = if neck - iw > 0.025 { neck - iw } else { 0.025 }
+        p.push(strata.primitives.ProfilePt { r: rt - niw * 0.4, z: h })
         p.push(strata.primitives.ProfilePt { r: ineck, z: h * 0.78 })
-        let irm = if rm - iw > 0.04 { rm - iw } else { 0.04 }
+        p.push(strata.primitives.ProfilePt { r: ishoulder, z: h * 0.62 })
         p.push(strata.primitives.ProfilePt { r: irm, z: h * 0.38 })
-        let ifl = if rb - iw > 0.03 { rb - iw } else { 0.03 }
-        p.push(strata.primitives.ProfilePt { r: ifl, z: iw * 1.6 })
-        return (p, 0.0, iw * 1.6)
+        let ilow = if rb * 1.04 - niw > 0.015 { rb * 1.04 - niw } else { 0.015 }
+        let zfl = if niw * 1.2 < h * 0.05 { niw * 1.2 } else { h * 0.05 }
+        p.push(strata.primitives.ProfilePt { r: ilow, z: h * 0.06 })
+        p.push(strata.primitives.ProfilePt { r: ifl, z: zfl })
+        return (p, 0.0, zfl)
     }
     if item.shape_kind == 3u8 {
         // Bowl / mortar / planter / cauldron / basin
+        let biw = if iw < h * 0.32 { iw } else { h * 0.32 }
+        if biw < 0.008 { biw = 0.008 }
         p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
         p.push(strata.primitives.ProfilePt { r: rb + (rm - rb) * 0.45, z: h * 0.16 })
         p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.58 })
         p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.93 })
-        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.45, z: h })
-        p.push(strata.primitives.ProfilePt { r: rt - iw, z: h * 0.92 })
-        p.push(strata.primitives.ProfilePt { r: rm - iw, z: h * 0.56 })
-        let fl = if rb - iw > 0.04 { rb - iw } else { 0.04 }
-        p.push(strata.primitives.ProfilePt { r: fl, z: iw * 1.5 })
-        return (p, 0.0, iw * 1.5)
+        p.push(strata.primitives.ProfilePt { r: rt - biw * 0.45, z: h })
+        p.push(strata.primitives.ProfilePt { r: rt - biw, z: h * 0.92 })
+        p.push(strata.primitives.ProfilePt { r: rm - biw, z: h * 0.56 })
+        let fl = if rb - biw > 0.02 { rb - biw } else { 0.02 }
+        let zfl = if biw * 1.4 < h * 0.24 { biw * 1.4 } else { h * 0.24 }
+        p.push(strata.primitives.ProfilePt { r: fl, z: zfl })
+        return (p, 0.0, zfl)
     }
     if item.shape_kind == 4u8 {
         // Plate / saucer / platter / cake stand / lid
+        let piw = if iw < h * 0.35 { iw } else { h * 0.35 }
         p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
         p.push(strata.primitives.ProfilePt { r: rb + (rt - rb) * 0.55, z: h * 0.25 })
         p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.85 })
-        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.4, z: h })
+        p.push(strata.primitives.ProfilePt { r: rt - piw * 0.4, z: h })
         p.push(strata.primitives.ProfilePt { r: rb + (rt - rb) * 0.50, z: h * 0.52 })
         p.push(strata.primitives.ProfilePt { r: rb * 0.82, z: h * 0.36 })
         return (p, 0.0, h * 0.36)
@@ -118,32 +145,42 @@ fn build_profile_for(item: CatalogItem) -> (Vec<strata.primitives.ProfilePt>, f6
         p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.46 })
         p.push(strata.primitives.ProfilePt { r: rm * 0.72 + rt * 0.28, z: h * 0.74 })
         p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.94 })
-        p.push(strata.primitives.ProfilePt { r: if rt * 0.35 > 0.02 { rt * 0.35 } else { 0.02 }, z: h })
+        p.push(strata.primitives.ProfilePt { r: if rt * 0.35 > 0.015 { rt * 0.35 } else { 0.015 }, z: h })
         return (p, 0.0, h)
     }
     if item.shape_kind == 6u8 {
-        // Funnel / nozzle / bell / horn / lampshade
+        // Funnel / nozzle / bell / horn / lampshade (exact inside-offset at z=0.04h and z=0.95h)
+        let ro_bot = rb + (rm - rb) * (0.04 / 0.48)
+        let ro_top = rm + (rt - rm) * (0.47 / 0.48)
+        let b_ref = if rb < ro_bot { rb } else { ro_bot }
+        let t_ref = if rt < ro_top { rt } else { ro_top }
+        let dr1 = if b_ref - iw > 0.012 { b_ref - iw } else { 0.012 }
+        let dr2 = if rm - iw > 0.012 { rm - iw } else { 0.012 }
+        let dr3 = if t_ref - iw > 0.012 { t_ref - iw } else { 0.012 }
         p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
         p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.48 })
         p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.96 })
-        p.push(strata.primitives.ProfilePt { r: rt - iw * 0.5, z: h })
-        p.push(strata.primitives.ProfilePt { r: rt - iw, z: h * 0.95 })
-        p.push(strata.primitives.ProfilePt { r: rm - iw, z: h * 0.48 })
-        let fl = if rb - iw > 0.02 { rb - iw } else { 0.02 }
-        p.push(strata.primitives.ProfilePt { r: fl, z: iw })
-        return (p, 0.0, iw)
+        p.push(strata.primitives.ProfilePt { r: (rt + dr3) * 0.5, z: h })
+        p.push(strata.primitives.ProfilePt { r: dr3, z: h * 0.95 })
+        p.push(strata.primitives.ProfilePt { r: dr2, z: h * 0.48 })
+        p.push(strata.primitives.ProfilePt { r: dr1, z: h * 0.04 })
+        return (p, 0.0, h * 0.04)
     }
     // shape_kind == 7: Flanged pipe / ring / collar / bushing / washer
+    let r_min_7 = if rb < rm { rb } else { rm }
+    if rt < r_min_7 { r_min_7 = rt }
+    let wi = if iw < r_min_7 * 0.45 { iw } else { r_min_7 * 0.45 }
+    let fl = if r_min_7 - wi > 0.025 { r_min_7 - wi } else { 0.025 }
+    let z_bot = if wi < h * 0.20 { wi } else { h * 0.20 }
     p.push(strata.primitives.ProfilePt { r: rb, z: 0.0 })
     p.push(strata.primitives.ProfilePt { r: rb, z: h * 0.22 })
     p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.24 })
     p.push(strata.primitives.ProfilePt { r: rm, z: h * 0.76 })
     p.push(strata.primitives.ProfilePt { r: rt, z: h * 0.78 })
     p.push(strata.primitives.ProfilePt { r: rt, z: h })
-    let fl = if rm - iw > 0.04 { rm - iw } else { 0.04 }
     p.push(strata.primitives.ProfilePt { r: fl, z: h })
-    p.push(strata.primitives.ProfilePt { r: fl, z: iw })
-    (p, 0.0, iw)
+    p.push(strata.primitives.ProfilePt { r: fl, z: z_bot })
+    (p, 0.0, z_bot)
 }
 
 fn add(mut list: Vec<CatalogItem>, name: str, cat: str, mat: str, kind: u8, rb: f64, rm: f64, rt: f64, h: f64, w: f64) {
@@ -521,9 +558,67 @@ pub fn render_catalog_png(name: str, segs: u64) -> Option<Vec<u8>> {
     }
 }
 
+fn orient2d(a: strata.primitives.ProfilePt, b: strata.primitives.ProfilePt, c: strata.primitives.ProfilePt) -> f64 {
+    (b.r - a.r) * (c.z - a.z) - (b.z - a.z) * (c.r - a.r)
+}
+
+fn segs_cross(a: strata.primitives.ProfilePt, b: strata.primitives.ProfilePt, c: strata.primitives.ProfilePt, d: strata.primitives.ProfilePt) -> bool {
+    let o1 = orient2d(a, b, c)
+    let o2 = orient2d(a, b, d)
+    let o3 = orient2d(c, d, a)
+    let o4 = orient2d(c, d, b)
+    ((o1 > 0.0 && o2 < 0.0) || (o1 < 0.0 && o2 > 0.0)) &&
+    ((o3 > 0.0 && o4 < 0.0) || (o3 < 0.0 && o4 > 0.0))
+}
+
+// Returns true if any non-adjacent segments of the (r, z) profile cross or any radius is <= 0.
+pub fn profile_has_crossing(pts: Vec<strata.primitives.ProfilePt>) -> bool {
+    let n = pts.len()
+    if n < 3u64 { return false }
+    let i: u64 = 0u64
+    while i < n {
+        if pts[i].r <= 0.0 { return true }
+        i = i + 1u64
+    }
+    let a: u64 = 0u64
+    while a + 1u64 < n {
+        let b = a + 1u64
+        let c = a + 2u64
+        while c + 1u64 < n {
+            if segs_cross(pts[a], pts[b], pts[c], pts[c + 1u64]) {
+                return true
+            }
+            c = c + 1u64
+        }
+        a = a + 1u64
+    }
+    false
+}
+
 test "catalog has 200+ distinct procedural 3D objects" {
     let items = catalog_items()
     assert items.len() >= 200u64
+    // Verify EVERY single base object profile has zero self-intersections.
+    let i: u64 = 0u64
+    while i < items.len() {
+        let it = items[i]
+        let (prof, _, _) = build_profile_for(it)
+        assert !profile_has_crossing(prof)
+        i = i + 1u64
+    }
+    // Verify 500 sampled parametric variants have zero self-intersections.
+    let vi: u64 = 0u64
+    while vi < 500u64 {
+        let id = vi * 1997u64
+        match find_variant_by_id(id) {
+            .Some(vit) => {
+                let (vprof, _, _) = build_profile_for(vit)
+                assert !profile_has_crossing(vprof)
+            },
+            .None => assert false,
+        }
+        vi = vi + 1u64
+    }
     assert find_item("coffee_mug").is_some()
     assert find_item("wine_glass").is_some()
     assert find_item("champagne_flute").is_some()
