@@ -1,45 +1,54 @@
-# strata Village PBR Material Library
+# strata Realistic Village PBR Material Library
 
 newmtl meadow_grass
-Kd 0.30 0.56 0.24
-Pr 0.90
+Kd 0.22 0.42 0.16
+Pr 0.92
 
 newmtl earth_skirt
-Kd 0.34 0.24 0.16
-Pr 0.95
+Kd 0.25 0.18 0.12
+Pr 0.96
 
-newmtl stone_road
-Kd 0.62 0.60 0.56
+newmtl basalt_road
+Kd 0.46 0.45 0.42
 Pr 0.82
 
-newmtl plaster_wall
-Kd 0.90 0.85 0.76
+newmtl limestone_wall
+Kd 0.84 0.80 0.72
 Pr 0.80
 
-newmtl terracotta_roof
-Kd 0.74 0.30 0.20
+newmtl aged_terracotta
+Kd 0.60 0.23 0.14
 Pr 0.72
 
-newmtl slate_roof
-Kd 0.24 0.30 0.38
-Pr 0.65
+newmtl charcoal_slate
+Kd 0.18 0.21 0.26
+Pr 0.58
 
-newmtl wood_trim
-Kd 0.36 0.22 0.12
-Pr 0.78
+newmtl walnut_wood
+Kd 0.28 0.17 0.09
+Pr 0.76
 
-newmtl pine_foliage
-Kd 0.14 0.38 0.20
-Pr 0.88
+newmtl forest_pine
+Kd 0.10 0.27 0.13
+Pr 0.90
 
 newmtl fountain_water
-Kd 0.20 0.58 0.78
-Pr 0.15
+Kd 0.14 0.44 0.64
+Pr 0.10
 
-newmtl warm_window
-Kd 0.98 0.80 0.38
-Ke 0.60 0.45 0.15
+newmtl glass_window
+Kd 0.20 0.30 0.42
+Pr 0.08
 
-newmtl stone_plinth
-Kd 0.46 0.45 0.44
-Pr 0.85
+newmtl stone_curb
+Kd 0.58 0.56 0.52
+Pr 0.82
+
+newmtl wrought_iron
+Kd 0.12 0.13 0.15
+Pm 0.85
+Pr 0.36
+
+newmtl lamp_glow
+Kd 0.98 0.82 0.42
+Ke 0.80 0.60 0.20

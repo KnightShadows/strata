@@ -1,7 +1,7 @@
-// Pure-Blood 3D Village / Town Map builder for strata.
-// Generates a complete miniature town (terrain, crossroads, central plaza, fountain,
-// 4 varied cottages with pitched roofs/chimneys/doors/windows, pine trees, and streetlamps)
-// and exports multi-material OBJ + native Z-buffer PBR PNG.
+// Pure-Blood 3D Realistic Miniature Village / Town Diorama for strata.
+// Generates a detailed sunlit architectural map (terrain, stone curbs, crossroads, central plaza,
+// tiered fountain, 4 cottages with stone plinths/steps/recessed glass windows/chimneys/awnings,
+// yard fences, pine trees, and iron streetlamps) with multi-material OBJ + 3-point sunlit PBR PNG.
 namespace strata.village
 
 pub struct Tri {
@@ -15,31 +15,35 @@ fn mat_name(id: u8) -> str {
     match id {
         0u8 => "meadow_grass",
         1u8 => "earth_skirt",
-        2u8 => "stone_road",
-        3u8 => "plaster_wall",
-        4u8 => "terracotta_roof",
-        5u8 => "slate_roof",
-        6u8 => "wood_trim",
-        7u8 => "pine_foliage",
+        2u8 => "basalt_road",
+        3u8 => "limestone_wall",
+        4u8 => "aged_terracotta",
+        5u8 => "charcoal_slate",
+        6u8 => "walnut_wood",
+        7u8 => "forest_pine",
         8u8 => "fountain_water",
-        9u8 => "warm_window",
-        _ => "stone_plinth",
+        9u8 => "glass_window",
+        10u8 => "stone_curb",
+        11u8 => "wrought_iron",
+        _ => "lamp_glow",
     }
 }
 
 fn mat_render(id: u8) -> strata.render.RenderMat {
     match id {
-        0u8 => strata.render.RenderMat { r: 0.30, g: 0.56, b: 0.24, spec: 0.06, shininess: 8.0 },   // grass
-        1u8 => strata.render.RenderMat { r: 0.34, g: 0.24, b: 0.16, spec: 0.04, shininess: 6.0 },   // earth
-        2u8 => strata.render.RenderMat { r: 0.62, g: 0.60, b: 0.56, spec: 0.10, shininess: 12.0 },  // stone road
-        3u8 => strata.render.RenderMat { r: 0.90, g: 0.85, b: 0.76, spec: 0.12, shininess: 10.0 },  // plaster wall
-        4u8 => strata.render.RenderMat { r: 0.74, g: 0.30, b: 0.20, spec: 0.18, shininess: 18.0 },  // terracotta roof
-        5u8 => strata.render.RenderMat { r: 0.24, g: 0.30, b: 0.38, spec: 0.24, shininess: 22.0 },  // slate roof
-        6u8 => strata.render.RenderMat { r: 0.36, g: 0.22, b: 0.12, spec: 0.10, shininess: 10.0 },  // wood
-        7u8 => strata.render.RenderMat { r: 0.14, g: 0.38, b: 0.20, spec: 0.08, shininess: 10.0 },  // pine
-        8u8 => strata.render.RenderMat { r: 0.20, g: 0.58, b: 0.78, spec: 0.75, shininess: 48.0 },  // water
-        9u8 => strata.render.RenderMat { r: 0.98, g: 0.80, b: 0.38, spec: 0.65, shininess: 32.0 },  // glowing window/lamp
-        _   => strata.render.RenderMat { r: 0.46, g: 0.45, b: 0.44, spec: 0.10, shininess: 10.0 },  // stone plinth
+        0u8  => strata.render.RenderMat { r: 0.22, g: 0.42, b: 0.16, spec: 0.04, shininess: 6.0 },   // realistic grass
+        1u8  => strata.render.RenderMat { r: 0.25, g: 0.18, b: 0.12, spec: 0.03, shininess: 4.0 },   // rich topsoil
+        2u8  => strata.render.RenderMat { r: 0.46, g: 0.45, b: 0.42, spec: 0.12, shininess: 14.0 },  // weathered basalt road
+        3u8  => strata.render.RenderMat { r: 0.84, g: 0.80, b: 0.72, spec: 0.10, shininess: 10.0 },  // limestone plaster
+        4u8  => strata.render.RenderMat { r: 0.60, g: 0.23, b: 0.14, spec: 0.16, shininess: 18.0 },  // deep aged terracotta
+        5u8  => strata.render.RenderMat { r: 0.18, g: 0.21, b: 0.26, spec: 0.28, shininess: 28.0 },  // dark charcoal slate
+        6u8  => strata.render.RenderMat { r: 0.28, g: 0.17, b: 0.09, spec: 0.12, shininess: 14.0 },  // dark walnut wood
+        7u8  => strata.render.RenderMat { r: 0.10, g: 0.27, b: 0.13, spec: 0.06, shininess: 8.0 },   // deep forest pine
+        8u8  => strata.render.RenderMat { r: 0.14, g: 0.44, b: 0.64, spec: 0.88, shininess: 56.0 },  // reflective water
+        9u8  => strata.render.RenderMat { r: 0.20, g: 0.30, b: 0.42, spec: 0.90, shininess: 64.0 },  // reflective glass
+        10u8 => strata.render.RenderMat { r: 0.58, g: 0.56, b: 0.52, spec: 0.12, shininess: 12.0 },  // cut stone curb/plinth
+        11u8 => strata.render.RenderMat { r: 0.12, g: 0.13, b: 0.15, spec: 0.55, shininess: 38.0 },  // wrought iron
+        _    => strata.render.RenderMat { r: 0.98, g: 0.82, b: 0.42, spec: 0.70, shininess: 32.0 },  // warm lantern
     }
 }
 
@@ -61,33 +65,29 @@ fn add_box(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, sx: f64, sy: f64, sz: 
     let x0 = cx - sx * 0.5; let x1 = cx + sx * 0.5
     let y0 = cy - sy * 0.5; let y1 = cy + sy * 0.5
     let z1 = z0 + sz
-    // Top (+Z)
     push_quad(mut tris, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, mat_id)
-    // Bottom (-Z)
     push_quad(mut tris, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, mat_id)
-    // Front (-Y)
     push_quad(mut tris, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, mat_id)
-    // Back (+Y)
     push_quad(mut tris, x1, y1, z0, x0, y1, z0, x0, y1, z1, x1, y1, z1, mat_id)
-    // Left (-X)
     push_quad(mut tris, x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1, mat_id)
-    // Right (+X)
     push_quad(mut tris, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, mat_id)
 }
 
 fn add_pitched_roof(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, sx: f64, sy: f64, rh: f64, mat_id: u8, gable_mat: u8) {
-    let ov = 0.08
+    let ov = 0.09
     let x0 = cx - sx * 0.5 - ov; let x1 = cx + sx * 0.5 + ov
     let y0 = cy - sy * 0.5 - ov; let y1 = cy + sy * 0.5 + ov
     let rz = z0 + rh
-    // Two sloped roof planes running along X
+    // Roof planes + ridge beam cap
     push_quad(mut tris, x0, y0, z0, x1, y0, z0, x1, cy, rz, x0, cy, rz, mat_id)
     push_quad(mut tris, x1, y1, z0, x0, y1, z0, x0, cy, rz, x1, cy, rz, mat_id)
-    // Underside cap
-    push_quad(mut tris, x0, y1, z0, x1, y1, z0, x1, y0, z0, x0, y0, z0, gable_mat)
-    // Gable end triangles (-X and +X)
-    push_tri(mut tris, x0, y1, z0, x0, y0, z0, x0, cy, rz, gable_mat)
-    push_tri(mut tris, x1, y0, z0, x1, y1, z0, x1, cy, rz, gable_mat)
+    push_quad(mut tris, x0, y1, z0, x1, y1, z0, x1, y0, z0, x0, y0, z0, 6u8)
+    // Solid ridge cap trim
+    add_box(mut tris, cx, cy, rz - 0.02, sx + ov * 2.0 + 0.02, 0.055, 0.045, 5u8)
+    // Gable end triangles
+    let gx0 = cx - sx * 0.5; let gx1 = cx + sx * 0.5
+    push_tri(mut tris, gx0, cy + sy * 0.5, z0, gx0, cy - sy * 0.5, z0, gx0, cy, rz, gable_mat)
+    push_tri(mut tris, gx1, cy - sy * 0.5, z0, gx1, cy + sy * 0.5, z0, gx1, cy, rz, gable_mat)
 }
 
 fn add_cone(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, r: f64, h: f64, segs: u64, mat_id: u8) {
@@ -131,89 +131,138 @@ fn add_cylinder(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, r: f64, h: f64, s
     }
 }
 
+fn add_window_front(mut tris: Vec<Tri>, wx: f64, wy: f64, wz: f64) {
+    // Dark wooden frame + reflective glass pane + stone sill
+    add_box(mut tris, wx, wy, wz, 0.20, 0.025, 0.20, 6u8)
+    add_box(mut tris, wx, wy - 0.01, wz + 0.02, 0.15, 0.02, 0.15, 9u8)
+    add_box(mut tris, wx, wy - 0.02, wz - 0.02, 0.23, 0.05, 0.025, 10u8)
+}
+
+fn add_window_side(mut tris: Vec<Tri>, wx: f64, wy: f64, wz: f64, sign_x: f64) {
+    add_box(mut tris, wx, wy, wz, 0.025, 0.20, 0.20, 6u8)
+    add_box(mut tris, wx + 0.01 * sign_x, wy, wz + 0.02, 0.02, 0.15, 0.15, 9u8)
+    add_box(mut tris, wx + 0.02 * sign_x, wy, wz - 0.02, 0.05, 0.23, 0.025, 10u8)
+}
+
 fn add_house(mut tris: Vec<Tri>, cx: f64, cy: f64, sx: f64, sy: f64, h: f64, rh: f64, roof_mat: u8) {
-    // Stone foundation plinth
-    add_box(mut tris, cx, cy, 0.0, sx + 0.08, sy + 0.08, 0.08, 10u8)
-    // Main plaster house body
-    add_box(mut tris, cx, cy, 0.08, sx, sy, h, 3u8)
-    // Pitched overhanging roof
-    add_pitched_roof(mut tris, cx, cy, 0.08 + h, sx, sy, rh, roof_mat, 3u8)
-    // Chimney
-    add_box(mut tris, cx + sx * 0.28, cy + sy * 0.18, 0.08 + h + rh * 0.35, 0.14, 0.14, rh * 0.85, 10u8)
-    // Front door (-Y face)
-    add_box(mut tris, cx, cy - sy * 0.5 - 0.015, 0.08, 0.18, 0.03, 0.30, 6u8)
-    // Warm lit windows on front (-Y) and side faces
-    add_box(mut tris, cx - sx * 0.28, cy - sy * 0.5 - 0.015, 0.20, 0.16, 0.03, 0.16, 9u8)
-    add_box(mut tris, cx + sx * 0.28, cy - sy * 0.5 - 0.015, 0.20, 0.16, 0.03, 0.16, 9u8)
-    add_box(mut tris, cx + sx * 0.5 + 0.015, cy, 0.22, 0.03, 0.20, 0.16, 9u8)
-    add_box(mut tris, cx - sx * 0.5 - 0.015, cy, 0.22, 0.03, 0.20, 0.16, 9u8)
+    // Cut-stone plinth foundation + stone entry steps
+    add_box(mut tris, cx, cy, 0.0, sx + 0.10, sy + 0.10, 0.09, 10u8)
+    add_box(mut tris, cx, cy - sy * 0.5 - 0.10, 0.0, 0.30, 0.14, 0.05, 10u8)
+    // Main limestone plaster house walls
+    add_box(mut tris, cx, cy, 0.09, sx, sy, h, 3u8)
+    // Wooden roof eave band / cornice
+    add_box(mut tris, cx, cy, 0.09 + h - 0.03, sx + 0.04, sy + 0.04, 0.035, 6u8)
+    // Overhanging pitched roof with ridge cap
+    add_pitched_roof(mut tris, cx, cy, 0.09 + h, sx, sy, rh, roof_mat, 3u8)
+    // Stone chimney with cap lip
+    let chx = cx + sx * 0.28; let chy = cy + sy * 0.18
+    add_box(mut tris, chx, chy, 0.09 + h + rh * 0.30, 0.15, 0.15, rh * 0.90, 10u8)
+    add_box(mut tris, chx, chy, 0.09 + h + rh * 1.18, 0.20, 0.20, 0.035, 11u8)
+    // Front walnut door + small porch canopy awning
+    add_box(mut tris, cx, cy - sy * 0.5 - 0.012, 0.09, 0.19, 0.03, 0.32, 6u8)
+    add_box(mut tris, cx, cy - sy * 0.5 - 0.075, 0.42, 0.28, 0.14, 0.03, roof_mat)
+    // Framed reflective glass windows with stone sills
+    add_window_front(mut tris, cx - sx * 0.30, cy - sy * 0.5 - 0.01, 0.20)
+    add_window_front(mut tris, cx + sx * 0.30, cy - sy * 0.5 - 0.01, 0.20)
+    add_window_side(mut tris, cx + sx * 0.5 + 0.01, cy, 0.20, 1.0)
+    add_window_side(mut tris, cx - sx * 0.5 - 0.01, cy, 0.20, -1.0)
+    // Stepping stone walkway from door toward street
+    add_box(mut tris, cx, cy - sy * 0.5 - 0.22, 0.0, 0.20, 0.12, 0.02, 10u8)
+    add_box(mut tris, cx, cy - sy * 0.5 - 0.36, 0.0, 0.20, 0.10, 0.02, 10u8)
 }
 
 fn add_pine_tree(mut tris: Vec<Tri>, cx: f64, cy: f64, s: f64) {
-    add_cylinder(mut tris, cx, cy, 0.0, 0.06 * s, 0.22 * s, 8u64, 6u8)
-    add_cone(mut tris, cx, cy, 0.18 * s, 0.28 * s, 0.36 * s, 10u64, 7u8)
-    add_cone(mut tris, cx, cy, 0.38 * s, 0.22 * s, 0.34 * s, 10u64, 7u8)
-    add_cone(mut tris, cx, cy, 0.56 * s, 0.15 * s, 0.28 * s, 10u64, 7u8)
+    add_cylinder(mut tris, cx, cy, 0.0, 0.055 * s, 0.24 * s, 8u64, 6u8)
+    add_cone(mut tris, cx, cy, 0.18 * s, 0.30 * s, 0.36 * s, 12u64, 7u8)
+    add_cone(mut tris, cx, cy, 0.36 * s, 0.24 * s, 0.34 * s, 12u64, 7u8)
+    add_cone(mut tris, cx, cy, 0.54 * s, 0.17 * s, 0.30 * s, 12u64, 7u8)
+    add_cone(mut tris, cx, cy, 0.70 * s, 0.10 * s, 0.22 * s, 10u64, 7u8)
 }
 
 fn add_lamp(mut tris: Vec<Tri>, cx: f64, cy: f64) {
-    add_cylinder(mut tris, cx, cy, 0.0, 0.025, 0.42, 6u64, 10u8)
-    add_box(mut tris, cx, cy, 0.42, 0.09, 0.09, 0.09, 9u8)
-    add_cone(mut tris, cx, cy, 0.51, 0.08, 0.06, 6u64, 5u8)
+    add_cylinder(mut tris, cx, cy, 0.0, 0.045, 0.08, 8u64, 11u8)
+    add_cylinder(mut tris, cx, cy, 0.08, 0.020, 0.38, 6u64, 11u8)
+    add_box(mut tris, cx, cy, 0.46, 0.085, 0.085, 0.095, 12u8)
+    add_cone(mut tris, cx, cy, 0.555, 0.085, 0.065, 6u64, 11u8)
+}
+
+fn add_fence_seg(mut tris: Vec<Tri>, x0: f64, y0: f64, x1: f64, y1: f64) {
+    let cx = 0.5 * (x0 + x1)
+    let cy = 0.5 * (y0 + y1)
+    let dx = x1 - x0; let dy = y1 - y0
+    let sx = if dx < 0.0 { 0.0 - dx } else { dx }
+    let sy = if dy < 0.0 { 0.0 - dy } else { dy }
+    if sx < 0.04 { sx = 0.03 }
+    if sy < 0.04 { sy = 0.03 }
+    // Two posts + two horizontal rails
+    add_box(mut tris, x0, y0, 0.0, 0.04, 0.04, 0.18, 6u8)
+    add_box(mut tris, x1, y1, 0.0, 0.04, 0.04, 0.18, 6u8)
+    add_box(mut tris, cx, cy, 0.06, sx, sy, 0.028, 6u8)
+    add_box(mut tris, cx, cy, 0.13, sx, sy, 0.028, 6u8)
 }
 
 pub fn build_village() -> Vec<Tri> {
     let tris = Vec.new<Tri>()
 
-    // Terrain slab (dark earth base + lush meadow top)
-    add_box(mut tris, 0.0, 0.0, -0.22, 4.8, 4.8, 0.18, 1u8)
+    // Terrain slab (deep topsoil skirt + natural meadow turf)
+    add_box(mut tris, 0.0, 0.0, -0.26, 4.8, 4.8, 0.22, 1u8)
     add_box(mut tris, 0.0, 0.0, -0.04, 4.8, 4.8, 0.04, 0u8)
 
-    // Crossroad cobblestone streets
-    add_box(mut tris, 0.0, 0.0, 0.0, 4.76, 0.52, 0.025, 2u8)
-    add_box(mut tris, 0.0, 0.0, 0.0, 0.52, 4.76, 0.025, 2u8)
+    // Basalt cobblestone crossroads + raised stone curbs
+    add_box(mut tris, 0.0, 0.0, 0.0, 4.78, 0.54, 0.022, 2u8)
+    add_box(mut tris, 0.0, 0.0, 0.0, 0.54, 4.78, 0.022, 2u8)
+    add_box(mut tris, 0.0,  0.29, 0.0, 4.78, 0.05, 0.035, 10u8)
+    add_box(mut tris, 0.0, -0.29, 0.0, 4.78, 0.05, 0.035, 10u8)
+    add_box(mut tris,  0.29, 0.0, 0.0, 0.05, 4.78, 0.035, 10u8)
+    add_box(mut tris, -0.29, 0.0, 0.0, 0.05, 4.78, 0.035, 10u8)
 
-    // Central circular stone plaza + tiered water fountain
-    add_cylinder(mut tris, 0.0, 0.0, 0.0, 0.86, 0.03, 24u64, 2u8)
-    add_cylinder(mut tris, 0.0, 0.0, 0.03, 0.42, 0.14, 18u64, 10u8)
-    add_cylinder(mut tris, 0.0, 0.0, 0.16, 0.35, 0.03, 18u64, 8u8)
-    add_cylinder(mut tris, 0.0, 0.0, 0.17, 0.09, 0.24, 12u64, 10u8)
-    add_cylinder(mut tris, 0.0, 0.0, 0.41, 0.18, 0.05, 14u64, 10u8)
-    add_cone(mut tris, 0.0, 0.0, 0.46, 0.08, 0.14, 12u64, 8u8)
+    // Central circular stone plaza + tiered architectural fountain
+    add_cylinder(mut tris, 0.0, 0.0, 0.0, 0.88, 0.036, 28u64, 10u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.036, 0.44, 0.14, 20u64, 10u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.165, 0.36, 0.028, 20u64, 8u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.17, 0.085, 0.25, 14u64, 10u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.42, 0.19, 0.05, 16u64, 10u8)
+    add_cone(mut tris, 0.0, 0.0, 0.47, 0.085, 0.16, 14u64, 8u8)
 
-    // 4 varied village cottages / homes around the plaza
-    add_house(mut tris, -1.25,  1.20, 0.96, 0.78, 0.54, 0.38, 4u8) // NW terracotta cottage
-    add_house(mut tris,  1.28,  1.18, 1.08, 0.74, 0.66, 0.42, 5u8) // NE tall slate townhouse
-    add_house(mut tris, -1.22, -1.24, 0.88, 0.82, 0.48, 0.36, 4u8) // SW cozy cottage
-    add_house(mut tris,  1.26, -1.22, 0.98, 0.84, 0.56, 0.40, 4u8) // SE family house
+    // 4 realistic village homes with varied roofs & heights
+    add_house(mut tris, -1.28,  1.22, 0.96, 0.78, 0.56, 0.40, 4u8) // NW terracotta cottage
+    add_house(mut tris,  1.30,  1.20, 1.10, 0.74, 0.72, 0.44, 5u8) // NE tall slate townhouse
+    add_house(mut tris, -1.24, -1.26, 0.88, 0.82, 0.50, 0.38, 4u8) // SW cozy cottage
+    add_house(mut tris,  1.28, -1.24, 1.00, 0.84, 0.58, 0.42, 5u8) // SE slate manor cottage
 
-    // 8 pine trees framing parks & corners
-    add_pine_tree(mut tris, -2.02,  1.95, 1.10)
-    add_pine_tree(mut tris, -1.85,  0.65, 0.85)
-    add_pine_tree(mut tris,  2.05,  1.92, 1.00)
-    add_pine_tree(mut tris,  0.65,  1.95, 0.92)
-    add_pine_tree(mut tris, -2.00, -1.96, 1.05)
-    add_pine_tree(mut tris, -0.62, -1.95, 0.88)
-    add_pine_tree(mut tris,  2.04, -1.90, 1.12)
-    add_pine_tree(mut tris,  1.95, -0.62, 0.82)
+    // Split-rail wooden fences bordering the yards
+    add_fence_seg(mut tris, -2.18, 0.52, -0.78, 0.52)
+    add_fence_seg(mut tris,  0.78, 0.52,  2.18, 0.52)
+    add_fence_seg(mut tris, -2.18, -0.52, -0.78, -0.52)
+    add_fence_seg(mut tris,  0.78, -0.52,  2.18, -0.52)
 
-    // 4 warm streetlamps around the central plaza
-    add_lamp(mut tris, -0.62,  0.62)
-    add_lamp(mut tris,  0.62,  0.62)
-    add_lamp(mut tris, -0.62, -0.62)
-    add_lamp(mut tris,  0.62, -0.62)
+    // 8 lush layered forest pines
+    add_pine_tree(mut tris, -2.04,  1.96, 1.15)
+    add_pine_tree(mut tris, -1.92,  0.80, 0.82)
+    add_pine_tree(mut tris,  2.06,  1.94, 1.05)
+    add_pine_tree(mut tris,  0.64,  1.98, 0.94)
+    add_pine_tree(mut tris, -2.02, -1.98, 1.08)
+    add_pine_tree(mut tris, -0.62, -1.96, 0.88)
+    add_pine_tree(mut tris,  2.06, -1.92, 1.16)
+    add_pine_tree(mut tris,  1.98, -0.76, 0.84)
+
+    // 4 wrought-iron streetlamps framing the plaza
+    add_lamp(mut tris, -0.66,  0.66)
+    add_lamp(mut tris,  0.66,  0.66)
+    add_lamp(mut tris, -0.66, -0.66)
+    add_lamp(mut tris,  0.66, -0.66)
 
     tris
 }
 
 pub fn export_village_mtl() -> str {
-    "# strata Village PBR Material Library\n\nnewmtl meadow_grass\nKd 0.30 0.56 0.24\nPr 0.90\n\nnewmtl earth_skirt\nKd 0.34 0.24 0.16\nPr 0.95\n\nnewmtl stone_road\nKd 0.62 0.60 0.56\nPr 0.82\n\nnewmtl plaster_wall\nKd 0.90 0.85 0.76\nPr 0.80\n\nnewmtl terracotta_roof\nKd 0.74 0.30 0.20\nPr 0.72\n\nnewmtl slate_roof\nKd 0.24 0.30 0.38\nPr 0.65\n\nnewmtl wood_trim\nKd 0.36 0.22 0.12\nPr 0.78\n\nnewmtl pine_foliage\nKd 0.14 0.38 0.20\nPr 0.88\n\nnewmtl fountain_water\nKd 0.20 0.58 0.78\nPr 0.15\n\nnewmtl warm_window\nKd 0.98 0.80 0.38\nKe 0.60 0.45 0.15\n\nnewmtl stone_plinth\nKd 0.46 0.45 0.44\nPr 0.85\n"
+    "# strata Realistic Village PBR Material Library\n\nnewmtl meadow_grass\nKd 0.22 0.42 0.16\nPr 0.92\n\nnewmtl earth_skirt\nKd 0.25 0.18 0.12\nPr 0.96\n\nnewmtl basalt_road\nKd 0.46 0.45 0.42\nPr 0.82\n\nnewmtl limestone_wall\nKd 0.84 0.80 0.72\nPr 0.80\n\nnewmtl aged_terracotta\nKd 0.60 0.23 0.14\nPr 0.72\n\nnewmtl charcoal_slate\nKd 0.18 0.21 0.26\nPr 0.58\n\nnewmtl walnut_wood\nKd 0.28 0.17 0.09\nPr 0.76\n\nnewmtl forest_pine\nKd 0.10 0.27 0.13\nPr 0.90\n\nnewmtl fountain_water\nKd 0.14 0.44 0.64\nPr 0.10\n\nnewmtl glass_window\nKd 0.20 0.30 0.42\nPr 0.08\n\nnewmtl stone_curb\nKd 0.58 0.56 0.52\nPr 0.82\n\nnewmtl wrought_iron\nKd 0.12 0.13 0.15\nPm 0.85\nPr 0.36\n\nnewmtl lamp_glow\nKd 0.98 0.82 0.42\nKe 0.80 0.60 0.20\n"
 }
 
 pub fn export_village_obj() -> str {
     let tris = build_village()
     let b = std.bytes.Bytes.new()
-    b.push_str("# strata 3D Village Map (pure Blood)\nmtllib village.mtl\no strata_village\n")
+    b.push_str("# strata Realistic 3D Village Map (pure Blood)\nmtllib village.mtl\no strata_village\n")
     let i: u64 = 0u64
     while i < tris.len() {
         let t = tris[i]
@@ -249,22 +298,22 @@ fn fast_sqrt_v(x: f64) -> f64 {
     g
 }
 
-// Render the complete 3D village map from an elevated 3/4 isometric camera angle to PNG bytes.
+// Render the realistic village diorama with golden-hour sun + cool sky bounce + atmospheric horizon.
 pub fn render_village_png(width: u64, height: u64) -> Vec<u8> {
     let tris = build_village()
     let hx_f = width.to_f64() * 0.5
     let hy_f = height.to_f64() * 0.5
-    let scale = (if width < height { width } else { height }).to_f64() * 0.145
+    let scale = (if width < height { width } else { height }).to_f64() * 0.165
 
-    // Soft sky-blue studio backdrop gradient
+    // Natural daylight sky gradient (soft azure zenith -> warm atmospheric horizon haze)
     let rgb = Vec.new<u8>()
     let zbuf = Vec.new<f64>()
     let y: u64 = 0u64
     while y < height {
         let t = y.to_f64() / height.to_f64()
-        let br = (212.0 + 30.0 * t).to_u64().to_u8()
-        let bg = (224.0 + 22.0 * t).to_u64().to_u8()
-        let bb = (238.0 + 12.0 * t).to_u64().to_u8()
+        let br = (166.0 + 70.0 * t).to_u64().to_u8()
+        let bg = (196.0 + 44.0 * t).to_u64().to_u8()
+        let bb = (228.0 + 18.0 * t).to_u64().to_u8()
         let x: u64 = 0u64
         while x < width {
             rgb.push(br); rgb.push(bg); rgb.push(bb)
@@ -274,18 +323,19 @@ pub fn render_village_png(width: u64, height: u64) -> Vec<u8> {
         y = y + 1u64
     }
 
-    // Elevated isometric camera: yaw = 38 deg around Z, pitch = 32 deg downward
     let yaw = 0.66
     let cy = strata.math.fast_cos(yaw); let sy = strata.math.fast_sin(yaw)
-    let pitch = 0.56
+    let pitch = 0.54
     let cp = strata.math.fast_cos(pitch); let sp = strata.math.fast_sin(pitch)
 
-    let lx = 0.0 - 0.55; let ly = 0.0 - 0.45; let lz = 0.70
+    // Golden-hour directional sunlight (strong directional contrast)
+    let lx = 0.0 - 0.68; let ly = 0.0 - 0.42; let lz = 0.60
+    // Cool opposite sky fill bounce
+    let fx2 = 0.62; let fy2 = 0.52; let fz2 = 0.58
 
     let ti: u64 = 0u64
     while ti < tris.len() {
         let t = tris[ti]
-        // Compute flat face normal
         let e1x = t.bx - t.ax; let e1y = t.by - t.ay; let e1z = t.bz - t.az
         let e2x = t.cx - t.ax; let e2y = t.cy - t.ay; let e2z = t.cz - t.az
         let fnx = e1y * e2z - e1z * e2y
@@ -294,24 +344,27 @@ pub fn render_village_png(width: u64, height: u64) -> Vec<u8> {
         let nlen = fast_sqrt_v(fnx * fnx + fny * fny + fnz * fnz)
         if nlen > 0.0000001 {
             let nx = fnx / nlen; let ny = fny / nlen; let nz = fnz / nlen
-            // Rotate all 3 vertices by yaw around Z, then pitch around X
             let ax1 = t.ax * cy - t.ay * sy; let ay1 = t.ax * sy + t.ay * cy; let az1 = t.az
             let bx1 = t.bx * cy - t.by * sy; let by1 = t.bx * sy + t.by * cy; let bz1 = t.bz
             let cx1 = t.cx * cy - t.cy * sy; let cy1 = t.cx * sy + t.cy * cy; let cz1 = t.cz
 
-            let sx0 = hx_f + ax1 * scale; let sy0 = hy_f + 30.0 - (az1 * cp + ay1 * sp) * scale; let d0 = az1 * sp - ay1 * cp
-            let sx1 = hx_f + bx1 * scale; let sy1 = hy_f + 30.0 - (bz1 * cp + by1 * sp) * scale; let d1 = bz1 * sp - by1 * cp
-            let sx2 = hx_f + cx1 * scale; let sy2 = hy_f + 30.0 - (cz1 * cp + cy1 * sp) * scale; let d2 = cz1 * sp - cy1 * cp
+            let sx0 = hx_f + ax1 * scale; let sy0 = hy_f + 42.0 - (az1 * cp + ay1 * sp) * scale; let d0 = az1 * sp - ay1 * cp
+            let sx1 = hx_f + bx1 * scale; let sy1 = hy_f + 42.0 - (bz1 * cp + by1 * sp) * scale; let d1 = bz1 * sp - by1 * cp
+            let sx2 = hx_f + cx1 * scale; let sy2 = hy_f + 42.0 - (cz1 * cp + cy1 * sp) * scale; let d2 = cz1 * sp - cy1 * cp
 
             let area = (sx1 - sx0) * (sy2 - sy0) - (sy1 - sy0) * (sx2 - sx0)
             if area < -0.00001 || area > 0.00001 {
                 let inv_area = 1.0 / area
                 let mat = mat_render(t.mat_id)
                 let ndl = nx * lx + ny * ly + nz * lz
-                let diff = if ndl > 0.0 { ndl } else { 0.0 }
-                let amb = 0.34 + 0.14 * (0.5 + 0.5 * nz)
-                let lit = amb + diff * 0.90
-                let rr = mat.r * lit; let gg = mat.g * lit; let bb = mat.b * lit
+                let sun = if ndl > 0.0 { ndl } else { 0.0 }
+                let fdl = nx * fx2 + ny * fy2 + nz * fz2
+                let sky_fill = if fdl > 0.0 { fdl } else { 0.0 }
+                let amb = 0.18 + 0.14 * (0.5 + 0.5 * nz)
+
+                let rr = mat.r * (amb + sun * 1.28 + sky_fill * 0.22)
+                let gg = mat.g * (amb + sun * 1.18 + sky_fill * 0.26)
+                let bb = mat.b * (amb + sun * 1.02 + sky_fill * 0.34)
                 let r_u8 = strata.render.aces_u8(rr)
                 let g_u8 = strata.render.aces_u8(gg)
                 let b_u8 = strata.render.aces_u8(bb)
@@ -358,12 +411,13 @@ pub fn render_village_png(width: u64, height: u64) -> Vec<u8> {
     strata.render.encode_png_rgb(width, height, rgb)
 }
 
-test "village builds rich multi-material scene" {
+test "village builds realistic multi-material diorama" {
     let tris = build_village()
-    assert tris.len() > 500u64
+    assert tris.len() > 800u64
     let obj = export_village_obj()
     assert obj.contains("o strata_village")
-    assert obj.contains("usemtl terracotta_roof")
-    assert obj.contains("usemtl pine_foliage")
+    assert obj.contains("usemtl aged_terracotta")
+    assert obj.contains("usemtl charcoal_slate")
+    assert obj.contains("usemtl glass_window")
     assert obj.contains("usemtl fountain_water")
 }

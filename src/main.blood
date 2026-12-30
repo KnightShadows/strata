@@ -139,7 +139,7 @@ fn handle_render_cmd(input: str) -> Option<u8> needs { std.sys.Stdio } {
     }
     if input == "render_bowl" { return .Some(write_render(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), 72u64, 0.0, 0.065)) }
     if input == "render_village" {
-        let png = strata.village.render_village_png(640u64, 480u64)
+        let png = strata.village.render_village_png(800u64, 600u64)
         let pb = std.bytes.Bytes.from_vec(move png)
         let ok = try { std.sys.Stdio.write_out(pb.view_of())?; true } catch { std.sys.IoError { .. } => false }
         return .Some(if ok { 0u8 } else { 1u8 })
