@@ -1,0 +1,4 @@
+Package {
+    name: "strata_render"
+    entry: "strata_render.main"
+}

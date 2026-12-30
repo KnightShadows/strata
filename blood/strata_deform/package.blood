@@ -1,0 +1,4 @@
+Package {
+    name: "strata_deform"
+    entry: "strata_deform.main"
+}

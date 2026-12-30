@@ -1,0 +1,93 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/invariants.rs (core DSU & metrics)
+// Verified with KnightShadows/BloodPort
+namespace strata_invariants
+
+pub const MIN_COMPACTNESS: f64 = 0.000000001
+
+pub fn dsu_find(mut parent: Vec<u32>, x: u32) -> u32 {
+    let cur = x
+    while parent[cur.to_u64()] != cur {
+        let p = parent[cur.to_u64()]
+        let gp = parent[p.to_u64()]
+        parent[cur.to_u64()] = gp
+        cur = gp
+    }
+    cur
+}
+
+pub fn dsu_union(mut parent: Vec<u32>, a: u32, b: u32) {
+    let ra = dsu_find(mut parent, a)
+    let rb = dsu_find(mut parent, b)
+    if ra != rb {
+        parent[rb.to_u64()] = ra
+    }
+}
+
+pub fn dsu_root_count(parent: Vec<u32>) -> u64 {
+    let count: u64 = 0u64
+    let i: u64 = 0u64
+    while i < parent.len() {
+        if parent[i].to_u64() == i {
+            count = count + 1u64
+        }
+        i = i + 1u64
+    }
+    count
+}
+
+pub fn bucket_starts(mut counts: Vec<u32>) -> u64 {
+    let total: u32 = 0u32
+    let i: u64 = 0u64
+    while i < counts.len() {
+        let size = counts[i]
+        counts[i] = total
+        total = total + size
+        i = i + 1u64
+    }
+    total.to_u64()
+}
+
+pub fn transform(input: str) -> str {
+    input.clone()
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "dsu union and root count" {
+    let parent = Vec.new<u32>()
+    parent.push(0u32)
+    parent.push(1u32)
+    parent.push(2u32)
+    parent.push(3u32)
+    assert dsu_root_count(parent) == 4u64
+    dsu_union(mut parent, 0u32, 1u32)
+    dsu_union(mut parent, 2u32, 3u32)
+    assert dsu_root_count(parent) == 2u64
+    dsu_union(mut parent, 1u32, 3u32)
+    assert dsu_root_count(parent) == 1u64
+}
+
+test "bucket_starts computes prefix sums" {
+    let c = Vec.new<u32>()
+    c.push(2u32)
+    c.push(5u32)
+    c.push(3u32)
+    let total = bucket_starts(mut c)
+    assert total == 10u64
+    assert c[0] == 0u32
+    assert c[1] == 2u32
+    assert c[2] == 7u32
+}

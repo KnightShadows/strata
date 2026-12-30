@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_print",
+  "source": "crates/sculta-print/src/lib.rs",
+  "effects": "Pure"
+}

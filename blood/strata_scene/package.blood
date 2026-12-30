@@ -1,0 +1,4 @@
+Package {
+    name: "strata_scene"
+    entry: "strata_scene.main"
+}

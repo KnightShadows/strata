@@ -1,0 +1,52 @@
+// Ported from wrong-nebula/sculta: crates/strata-server/src/main.rs (HTTP/1.1 routes & limits)
+// Verified with KnightShadows/BloodPort
+namespace strata_server
+
+pub const MAX_BODY_BYTES: u64 = 16777216u64
+pub const MAX_HEADER_LINE_BYTES: u64 = 16384u64
+
+pub fn route_http(method_and_path: str) -> str {
+    let t = method_and_path.trim()
+    if t == "GET /health" {
+        return "200 {\"status\":\"ok\",\"service\":\"strata-server\",\"version\":\"0.6.0\"}"
+    }
+    if t.starts_with("GET /spec") {
+        return "200 {\"spec\":\"strata-pipe\"}"
+    }
+    if t == "POST /v1/eval" {
+        return "200 {\"endpoint\":\"eval\",\"status\":\"ready\"}"
+    }
+    if t == "POST /v1/process" {
+        return "200 {\"endpoint\":\"process\",\"status\":\"ready\"}"
+    }
+    "404 {\"error\":\"not found\"}"
+}
+
+pub fn transform(input: str) -> str {
+    route_http(input)
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "http route table covers strata-server endpoints" {
+    assert route_http("GET /health").starts_with("200")
+    assert route_http("GET /spec?dialect=pipe").starts_with("200")
+    assert route_http("POST /v1/eval").starts_with("200")
+    assert route_http("POST /v1/process").starts_with("200")
+    assert route_http("GET /unknown").starts_with("404")
+    assert MAX_BODY_BYTES == 16777216u64
+    assert MAX_HEADER_LINE_BYTES == 16384u64
+}

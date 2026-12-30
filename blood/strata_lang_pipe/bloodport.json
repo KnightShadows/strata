@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_lang_pipe",
+  "source": "crates/sculta-lang/src/pipe_expr.rs",
+  "effects": "Pure"
+}

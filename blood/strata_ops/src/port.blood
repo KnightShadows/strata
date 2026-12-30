@@ -1,0 +1,69 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/ops.rs (extrude validation & offset)
+// Verified with KnightShadows/BloodPort
+namespace strata_ops
+
+pub struct Vec3 {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+pub struct OpError {
+    pub message: str,
+}
+
+pub fn validate_extrude(selected_count: u64, dist: f64, normal_len_sq: f64) fails { OpError } {
+    if selected_count == 0u64 {
+        fail OpError { message: "extrude: face selector matched 0 faces" }
+    }
+    if normal_len_sq < 0.000000000001 {
+        fail OpError { message: "extrude: selected faces have zero average normal" }
+    }
+    if dist == 0.0 {
+        fail OpError { message: "extrude: distance must be non-zero" }
+    }
+}
+
+pub fn extrude_offset(avg_normal: Vec3, dist: f64) -> Vec3 {
+    Vec3 {
+        x: avg_normal.x * dist,
+        y: avg_normal.y * dist,
+        z: avg_normal.z * dist,
+    }
+}
+
+pub fn is_inward_pocket(offset: Vec3, own_normal: Vec3) -> bool {
+    (offset.x * own_normal.x + offset.y * own_normal.y + offset.z * own_normal.z) < 0.0
+}
+
+pub fn transform(input: str) -> str {
+    input.clone()
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "validate_extrude accepts valid positive extrusion" {
+    validate_extrude(1u64, 0.5, 1.0)?
+}
+
+test "extrude_offset and inward pocket detection" {
+    let n = Vec3 { x: 0.0, y: 0.0, z: 1.0 }
+    let out_off = extrude_offset(n, 2.0)
+    let in_off = extrude_offset(n, -1.0)
+    assert out_off.z == 2.0
+    assert !is_inward_pocket(out_off, n)
+    assert is_inward_pocket(in_off, n)
+}

@@ -1,0 +1,116 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/mesh.rs (static tags, edge keys, Newell normal)
+// Verified with KnightShadows/BloodPort
+namespace strata_mesh
+
+pub struct Vec3 {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+pub struct EdgeKey {
+    pub lo: u64,
+    pub hi: u64,
+}
+
+pub fn edge_key(a: u64, b: u64) -> EdgeKey {
+    if a < b {
+        EdgeKey { lo: a, hi: b }
+    } else {
+        EdgeKey { lo: b, hi: a }
+    }
+}
+
+pub fn newell_edge(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: (a.y - b.y) * (a.z + b.z),
+        y: (a.z - b.z) * (a.x + b.x),
+        z: (a.x - b.x) * (a.y + b.y),
+    }
+}
+
+pub fn static_tag_id(s: str) -> Option<u8> {
+    if s == "back" { return .Some(0u8) }
+    if s == "bevel" { return .Some(1u8) }
+    if s == "bevel_corner" { return .Some(2u8) }
+    if s == "bottom" { return .Some(3u8) }
+    if s == "cap" { return .Some(4u8) }
+    if s == "front" { return .Some(5u8) }
+    if s == "inner" { return .Some(6u8) }
+    if s == "left" { return .Some(7u8) }
+    if s == "outer" { return .Some(8u8) }
+    if s == "right" { return .Some(9u8) }
+    if s == "side" { return .Some(10u8) }
+    if s == "surface" { return .Some(11u8) }
+    if s == "top" { return .Some(12u8) }
+    .None
+}
+
+pub fn static_tag_name(id: u8) -> str {
+    match id {
+        0u8 => "back",
+        1u8 => "bevel",
+        2u8 => "bevel_corner",
+        3u8 => "bottom",
+        4u8 => "cap",
+        5u8 => "front",
+        6u8 => "inner",
+        7u8 => "left",
+        8u8 => "outer",
+        9u8 => "right",
+        10u8 => "side",
+        11u8 => "surface",
+        12u8 => "top",
+        _ => "unknown",
+    }
+}
+
+pub fn is_bevel_tag_id(id: u8) -> bool {
+    id == 1u8 || id == 2u8
+}
+
+pub fn transform(input: str) -> str {
+    let t = input.trim()
+    match static_tag_id(t) {
+        .Some(id) => "static_tag=$id name=${static_tag_name(id)}",
+        .None => "dynamic_tag=$t",
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "static tag ids match lexicographic strata table" {
+    assert transform("back") == "static_tag=0 name=back"
+    assert transform("bevel") == "static_tag=1 name=bevel"
+    assert transform("top") == "static_tag=12 name=top"
+    assert transform("custom_rib") == "dynamic_tag=custom_rib"
+    assert is_bevel_tag_id(1u8)
+    assert is_bevel_tag_id(2u8)
+    assert !is_bevel_tag_id(12u8)
+}
+
+test "newell_edge for unit XY quad edge" {
+    let a = Vec3 { x: 0.0, y: 0.0, z: 0.0 }
+    let b = Vec3 { x: 1.0, y: 0.0, z: 0.0 }
+    let c = Vec3 { x: 1.0, y: 1.0, z: 0.0 }
+    let d = Vec3 { x: 0.0, y: 1.0, z: 0.0 }
+    let n1 = newell_edge(a, b)
+    let n2 = newell_edge(b, c)
+    let n3 = newell_edge(c, d)
+    let n4 = newell_edge(d, a)
+    let nz = n1.z + n2.z + n3.z + n4.z
+    assert nz == 2.0
+}

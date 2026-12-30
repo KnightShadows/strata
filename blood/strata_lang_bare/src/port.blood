@@ -1,0 +1,41 @@
+// Ported from wrong-nebula/sculta: crates/strata-lang/src/bare_expr.rs
+// Verified with KnightShadows/BloodPort
+namespace strata_lang_bare
+
+pub fn discarded_expr_error(line: u64, part: str, op: str, more: bool) -> str {
+    let fix = if part.is_empty() {
+        "give it a part name (e.g. 'name = ...')"
+    } else {
+        let rest = if more { " | ..." } else { "" }
+        "prefix the statement with '$part = ' (e.g. '$part = $part | $op(...)$rest')"
+    }
+    "line $line: this standalone mesh expression would be discarded; to keep the geometry, $fix"
+}
+
+pub fn transform(input: str) -> str {
+    let t = input.trim()
+    if t.is_empty() { return "" }
+    discarded_expr_error(1u64, t, "cut", false)
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "discarded_expr_error matches strata phrasing" {
+    let m1 = discarded_expr_error(3u64, "", "", false)
+    assert m1 == "line 3: this standalone mesh expression would be discarded; to keep the geometry, give it a part name (e.g. 'name = ...')"
+    let m2 = discarded_expr_error(5u64, "flange", "cut", true)
+    assert m2 == "line 5: this standalone mesh expression would be discarded; to keep the geometry, prefix the statement with 'flange = ' (e.g. 'flange = flange | cut(...) | ...')"
+}

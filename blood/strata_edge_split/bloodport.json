@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_edge_split",
+  "source": "crates/sculta-core/src/edge_split.rs",
+  "effects": "Pure"
+}

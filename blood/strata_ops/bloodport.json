@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_ops",
+  "source": "crates/sculta-core/src/ops.rs",
+  "effects": "Pure"
+}

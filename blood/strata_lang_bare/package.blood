@@ -1,0 +1,4 @@
+Package {
+    name: "strata_lang_bare"
+    entry: "strata_lang_bare.main"
+}

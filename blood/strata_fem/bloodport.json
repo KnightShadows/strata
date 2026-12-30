@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_fem",
+  "source": "crates/sculta-fem/src/lib.rs",
+  "effects": "Pure"
+}

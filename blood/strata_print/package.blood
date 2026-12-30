@@ -1,0 +1,4 @@
+Package {
+    name: "strata_print"
+    entry: "strata_print.main"
+}

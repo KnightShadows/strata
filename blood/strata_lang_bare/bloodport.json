@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_lang_bare",
+  "source": "crates/sculta-lang/src/bare_expr.rs",
+  "effects": "Pure"
+}

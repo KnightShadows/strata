@@ -1,0 +1,59 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/render.rs (ACES filmic & smoothstep)
+// Verified with KnightShadows/BloodPort
+namespace strata_render
+
+pub fn clamp01(x: f64) -> f64 {
+    if x < 0.0 { return 0.0 }
+    if x > 1.0 { return 1.0 }
+    x
+}
+
+pub fn aces_filmic(x: f64) -> f64 {
+    let v = if x > 0.0 { x } else { 0.0 }
+    clamp01((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14))
+}
+
+pub fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
+    let t = clamp01((x - edge0) / (edge1 - edge0))
+    t * t * (3.0 - 2.0 * t)
+}
+
+pub fn dot3(ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64) -> f64 {
+    ax * bx + ay * by + az * bz
+}
+
+pub fn transform(input: str) -> str {
+    input.clone()
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "aces_filmic maps black to 0 and compresses highlights" {
+    assert aces_filmic(0.0) == 0.0
+    assert aces_filmic(-1.0) == 0.0
+    let mid = aces_filmic(1.0)
+    assert mid > 0.7 && mid < 0.9
+    let hi = aces_filmic(10.0)
+    assert hi > 0.95 && hi <= 1.0
+}
+
+test "smoothstep endpoints and midpoint" {
+    assert smoothstep(0.0, 1.0, 0.0) == 0.0
+    assert smoothstep(0.0, 1.0, 0.5) == 0.5
+    assert smoothstep(0.0, 1.0, 1.0) == 1.0
+    assert smoothstep(0.0, 1.0, -0.5) == 0.0
+    assert smoothstep(0.0, 1.0, 1.5) == 1.0
+}

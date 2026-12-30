@@ -1,0 +1,43 @@
+// Ported from wrong-nebula/sculta: crates/sculta-print/src/lib.rs (defaults & format units)
+// Verified with KnightShadows/BloodPort
+namespace strata_print
+
+pub const DEFAULT_PRINTER_ID: str = "bambu_p1s"
+
+pub fn export_format_output_unit(ext: str) -> str {
+    let e = ext.trim().lower()
+    if e == "glb" || e == ".glb" || e == "gltf" || e == ".gltf" {
+        return "m"
+    }
+    "mm"
+}
+
+pub fn transform(input: str) -> str {
+    let t = input.trim()
+    if t.is_empty() { return DEFAULT_PRINTER_ID }
+    export_format_output_unit(t)
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "print format output units match strata spec" {
+    assert export_format_output_unit("glb") == "m"
+    assert export_format_output_unit(".GLTF") == "m"
+    assert export_format_output_unit("3mf") == "mm"
+    assert export_format_output_unit("step") == "mm"
+    assert export_format_output_unit("stl") == "mm"
+    assert DEFAULT_PRINTER_ID == "bambu_p1s"
+}

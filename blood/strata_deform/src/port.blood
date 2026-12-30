@@ -1,0 +1,60 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/deform.rs (step clamping & midpoint split)
+// Verified with KnightShadows/BloodPort
+namespace strata_deform
+
+pub struct Vec3 {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+pub fn clamp_steps(steps: u64) -> u64 {
+    if steps < 1u64 { return 1u64 }
+    if steps > 24u64 { return 24u64 }
+    steps
+}
+
+pub fn target_edge_len(axis_len: f64, steps: u64) -> f64 {
+    let s = clamp_steps(steps)
+    let v = axis_len / s.to_f64()
+    if v > 0.0001 { v } else { 0.0001 }
+}
+
+pub fn midpoint(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: (a.x + b.x) * 0.5,
+        y: (a.y + b.y) * 0.5,
+        z: (a.z + b.z) * 0.5,
+    }
+}
+
+pub fn transform(input: str) -> str {
+    input.clone()
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "clamp_steps enforces strata 1..=24 bounds" {
+    assert clamp_steps(0u64) == 1u64
+    assert clamp_steps(8u64) == 8u64
+    assert clamp_steps(100u64) == 24u64
+}
+
+test "midpoint and target_edge_len" {
+    let m = midpoint(Vec3 { x: 0.0, y: 2.0, z: 4.0 }, Vec3 { x: 2.0, y: 6.0, z: 8.0 })
+    assert m.x == 1.0 && m.y == 4.0 && m.z == 6.0
+    assert target_edge_len(10.0, 4u64) == 2.5
+}

@@ -1,0 +1,188 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/math.rs (Vec3, Aabb, Mat3)
+// Verified with KnightShadows/BloodPort
+namespace strata_math
+
+pub struct Vec3 {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+pub struct Mat3 {
+    pub m00: f64, pub m01: f64, pub m02: f64,
+    pub m10: f64, pub m11: f64, pub m12: f64,
+    pub m20: f64, pub m21: f64, pub m22: f64,
+}
+
+pub fn vec3_new(x: f64, y: f64, z: f64) -> Vec3 {
+    Vec3 { x: x, y: y, z: z }
+}
+
+pub fn vec3_zero() -> Vec3 {
+    Vec3 { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn vec3_splat(v: f64) -> Vec3 {
+    Vec3 { x: v, y: v, z: v }
+}
+
+pub fn vec3_add(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+pub fn vec3_sub(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }
+}
+
+pub fn vec3_scale(a: Vec3, s: f64) -> Vec3 {
+    Vec3 { x: a.x * s, y: a.y * s, z: a.z * s }
+}
+
+pub fn vec3_neg(a: Vec3) -> Vec3 {
+    Vec3 { x: 0.0 - a.x, y: 0.0 - a.y, z: 0.0 - a.z }
+}
+
+pub fn vec3_dot(a: Vec3, b: Vec3) -> f64 {
+    a.x * b.x + a.y * b.y + a.z * b.z
+}
+
+pub fn vec3_cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: a.y * b.z - a.z * b.y,
+        y: a.z * b.x - a.x * b.z,
+        z: a.x * b.y - a.y * b.x,
+    }
+}
+
+pub fn vec3_len_sq(a: Vec3) -> f64 {
+    vec3_dot(a, a)
+}
+
+pub fn vec3_min(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: if a.x < b.x { a.x } else { b.x },
+        y: if a.y < b.y { a.y } else { b.y },
+        z: if a.z < b.z { a.z } else { b.z },
+    }
+}
+
+pub fn vec3_max(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: if a.x > b.x { a.x } else { b.x },
+        y: if a.y > b.y { a.y } else { b.y },
+        z: if a.z > b.z { a.z } else { b.z },
+    }
+}
+
+pub fn vec3_lerp(a: Vec3, b: Vec3, t: f64) -> Vec3 {
+    vec3_add(a, vec3_scale(vec3_sub(b, a), t))
+}
+
+pub fn vec3_abs_f64(x: f64) -> f64 {
+    if x < 0.0 { 0.0 - x } else { x }
+}
+
+pub fn vec3_mul_mat3(v: Vec3, m: Mat3) -> Vec3 {
+    Vec3 {
+        x: m.m00 * v.x + m.m01 * v.y + m.m02 * v.z,
+        y: m.m10 * v.x + m.m11 * v.y + m.m12 * v.z,
+        z: m.m20 * v.x + m.m21 * v.y + m.m22 * v.z,
+    }
+}
+
+pub fn mat3_identity() -> Mat3 {
+    Mat3 {
+        m00: 1.0, m01: 0.0, m02: 0.0,
+        m10: 0.0, m11: 1.0, m12: 0.0,
+        m20: 0.0, m21: 0.0, m22: 1.0,
+    }
+}
+
+pub fn vec3_scaled_normal_raw(n: Vec3, s: Vec3) -> Vec3 {
+    let eps = 0.000000000001
+    let cx = if vec3_abs_f64(s.x) > eps { n.x / s.x } else { n.x }
+    let cy = if vec3_abs_f64(s.y) > eps { n.y / s.y } else { n.y }
+    let cz = if vec3_abs_f64(s.z) > eps { n.z / s.z } else { n.z }
+    let cof = Vec3 { x: cx, y: cy, z: cz }
+    if vec3_len_sq(cof) > 0.000000000000000001 { cof } else { n }
+}
+
+pub struct Aabb {
+    pub min: Vec3,
+    pub max: Vec3,
+}
+
+pub fn aabb_from_points(a: Vec3, b: Vec3) -> Aabb {
+    Aabb { min: vec3_min(a, b), max: vec3_max(a, b) }
+}
+
+pub fn aabb_include(box_val: Aabb, p: Vec3) -> Aabb {
+    Aabb { min: vec3_min(box_val.min, p), max: vec3_max(box_val.max, p) }
+}
+
+pub fn aabb_is_valid(box_val: Aabb) -> bool {
+    box_val.min.x <= box_val.max.x && box_val.min.y <= box_val.max.y && box_val.min.z <= box_val.max.z
+}
+
+pub fn aabb_size(box_val: Aabb) -> Vec3 {
+    if aabb_is_valid(box_val) { vec3_sub(box_val.max, box_val.min) } else { vec3_zero() }
+}
+
+pub fn aabb_center(box_val: Aabb) -> Vec3 {
+    if aabb_is_valid(box_val) { vec3_scale(vec3_add(box_val.min, box_val.max), 0.5) } else { vec3_zero() }
+}
+
+pub fn aabb_overlaps(a: Aabb, b: Aabb, eps: f64) -> bool {
+    a.min.x <= b.max.x + eps
+        && a.max.x >= b.min.x - eps
+        && a.min.y <= b.max.y + eps
+        && a.max.y >= b.min.y - eps
+        && a.min.z <= b.max.z + eps
+        && a.max.z >= b.min.z - eps
+}
+
+pub fn transform(input: str) -> str {
+    input.clone()
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "vec3 dot cross lerp and mat3" {
+    let x = vec3_new(1.0, 0.0, 0.0)
+    let y = vec3_new(0.0, 1.0, 0.0)
+    let z = vec3_cross(x, y)
+    assert z.x == 0.0 && z.y == 0.0 && z.z == 1.0
+    assert vec3_dot(x, y) == 0.0
+    assert vec3_len_sq(vec3_new(3.0, 4.0, 0.0)) == 25.0
+    let mid = vec3_lerp(vec3_zero(), vec3_new(2.0, 4.0, 6.0), 0.5)
+    assert mid.x == 1.0 && mid.y == 2.0 && mid.z == 3.0
+    let id = vec3_mul_mat3(mid, mat3_identity())
+    assert id.x == 1.0 && id.y == 2.0 && id.z == 3.0
+    let sn = vec3_scaled_normal_raw(vec3_new(1.0, 2.0, 3.0), vec3_new(2.0, 2.0, 3.0))
+    assert sn.x == 0.5 && sn.y == 1.0 && sn.z == 1.0
+}
+
+test "aabb size center and overlap" {
+    let a = aabb_from_points(vec3_new(-2.0, -1.0, -0.2), vec3_new(2.0, 1.0, 0.2))
+    let s = aabb_size(a)
+    let c = aabb_center(a)
+    assert s.x == 4.0 && s.y == 2.0
+    assert c.x == 0.0 && c.y == 0.0 && c.z == 0.0
+    let b = aabb_from_points(vec3_new(1.5, 0.0, 0.0), vec3_new(3.0, 1.0, 1.0))
+    let far = aabb_from_points(vec3_new(10.0, 10.0, 10.0), vec3_new(11.0, 11.0, 11.0))
+    assert aabb_overlaps(a, b, 0.0)
+    assert !aabb_overlaps(a, far, 0.0)
+}

@@ -1,0 +1,4 @@
+Package {
+    name: "strata_lang_repair"
+    entry: "strata_lang_repair.main"
+}

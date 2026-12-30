@@ -1,0 +1,72 @@
+// Ported from wrong-nebula/sculta: crates/sculta-mcp/src/main.rs (4-tool JSON-RPC 2.0 MCP router)
+// Verified with KnightShadows/BloodPort
+namespace strata_mcp
+
+pub fn is_valid_tool(name: str) -> bool {
+    name == "eval" || name == "inspect" || name == "tx" || name == "export"
+}
+
+pub fn tool_description(name: str) -> str {
+    if name == "eval" {
+        return "Execute transactional Sculta-Pipe code; returns compact state and spatial diff"
+    }
+    if name == "inspect" {
+        return "Return scene invariants/tags or a domain topic spec without mutating state"
+    }
+    if name == "tx" {
+        return "Copy-on-write snapshot control (checkpoint, rollback, undo, reset)"
+    }
+    if name == "export" {
+        return "Export mesh/CAD formats (.glb, .step, .3mf, .stl, .obj, .svg) or inline previews"
+    }
+    "unknown tool '$name'"
+}
+
+pub fn route_jsonrpc_method(method: str) -> str {
+    if method == "initialize" {
+        return "{\"jsonrpc\":\"2.0\",\"result\":{\"serverInfo\":{\"name\":\"strata-mcp\",\"version\":\"0.6.0\"}}}"
+    }
+    if method == "tools/list" {
+        return "{\"jsonrpc\":\"2.0\",\"result\":{\"tools\":[\"eval\",\"inspect\",\"tx\",\"export\"]}}"
+    }
+    if method == "tools/call" {
+        return "{\"jsonrpc\":\"2.0\",\"result\":{\"status\":\"ready\"}}"
+    }
+    "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}"
+}
+
+pub fn transform(input: str) -> str {
+    route_jsonrpc_method(input.trim())
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "all 4 strata MCP tools registered" {
+    assert is_valid_tool("eval")
+    assert is_valid_tool("inspect")
+    assert is_valid_tool("tx")
+    assert is_valid_tool("export")
+    assert !is_valid_tool("delete_all")
+}
+
+test "jsonrpc routing handles initialize and tools/list" {
+    let init_r = route_jsonrpc_method("initialize")
+    assert init_r.contains("strata-mcp")
+    let list_r = route_jsonrpc_method("tools/list")
+    assert list_r.contains("eval") && list_r.contains("export")
+    let err_r = route_jsonrpc_method("bogus")
+    assert err_r.contains("-32601")
+}

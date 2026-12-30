@@ -1,0 +1,4 @@
+Package {
+    name: "strata_mcp"
+    entry: "strata_mcp.main"
+}

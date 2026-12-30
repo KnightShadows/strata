@@ -1,0 +1,69 @@
+// Ported from wrong-nebula/sculta: crates/sculta-sheet/src/lib.rs (material table & bend defaults)
+// Verified with KnightShadows/BloodPort
+namespace strata_sheet
+
+pub struct SheetMaterial {
+    pub id: str,
+    pub default_k_factor: f64,
+    pub min_bend_radius_ratio: f64,
+    pub density_g_cm3: f64,
+}
+
+pub struct SheetError {
+    pub message: str,
+}
+
+pub fn lookup_sheet_material(id: str) -> SheetMaterial fails { SheetError } {
+    let l = id.trim().lower()
+    if l == "alu5052" { return SheetMaterial { id: "alu5052", default_k_factor: 0.40, min_bend_radius_ratio: 1.0, density_g_cm3: 2.68 } }
+    if l == "alu6061" { return SheetMaterial { id: "alu6061", default_k_factor: 0.42, min_bend_radius_ratio: 1.5, density_g_cm3: 2.70 } }
+    if l == "mild_steel" { return SheetMaterial { id: "mild_steel", default_k_factor: 0.44, min_bend_radius_ratio: 1.0, density_g_cm3: 7.87 } }
+    if l == "stainless304" { return SheetMaterial { id: "stainless304", default_k_factor: 0.45, min_bend_radius_ratio: 1.5, density_g_cm3: 8.00 } }
+    if l == "copper" { return SheetMaterial { id: "copper", default_k_factor: 0.38, min_bend_radius_ratio: 0.8, density_g_cm3: 8.96 } }
+    if l == "brass" { return SheetMaterial { id: "brass", default_k_factor: 0.40, min_bend_radius_ratio: 1.0, density_g_cm3: 8.53 } }
+    fail SheetError { message: "unknown sheet material '$id'" }
+}
+
+pub fn bend_allowance(radius: f64, thickness: f64, k_factor: f64, angle_rad: f64) -> f64 {
+    angle_rad * (radius + k_factor * thickness)
+}
+
+pub fn transform(input: str) -> str {
+    let t = input.trim()
+    if t.is_empty() { return "" }
+    try {
+        let m = lookup_sheet_material(t)?
+        "id=${m.id} k=${m.default_k_factor} density=${m.density_g_cm3}"
+    } catch {
+        SheetError { message: msg } => "error=$msg",
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "sheet material table matches strata" {
+    let a = lookup_sheet_material("alu5052")?
+    assert a.default_k_factor == 0.40 && a.density_g_cm3 == 2.68
+    let s = lookup_sheet_material("stainless304")?
+    assert s.min_bend_radius_ratio == 1.5 && s.density_g_cm3 == 8.00
+    let c = lookup_sheet_material("copper")?
+    assert c.default_k_factor == 0.38
+}
+
+test "bend_allowance formula" {
+    let ba = bend_allowance(2.0, 1.0, 0.4, 1.0)
+    assert ba == 2.4
+}

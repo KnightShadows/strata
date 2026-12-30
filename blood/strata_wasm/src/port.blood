@@ -1,0 +1,38 @@
+// Ported from wrong-nebula/sculta: crates/strata-wasm/src/lib.rs (WASM C-ABI boundary contract)
+// Verified with KnightShadows/BloodPort
+namespace strata_wasm
+
+pub fn boolean_nudge_policy_version() -> u32 {
+    2u32
+}
+
+pub fn abi_status_json() -> str {
+    "{\"module\":\"strata-wasm\",\"nudge_policy_version\":2,\"target\":\"native-adapter\"}"
+}
+
+pub fn transform(input: str) -> str {
+    let t = input.trim().lower()
+    if t == "version" { return "${boolean_nudge_policy_version()}" }
+    abi_status_json()
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "wasm nudge policy version matches strata-wasm" {
+    assert boolean_nudge_policy_version() == 2u32
+    assert transform("version") == "2"
+    assert abi_status_json().contains("strata-wasm")
+}

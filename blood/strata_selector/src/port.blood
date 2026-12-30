@@ -1,0 +1,142 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/selector.rs (core FaceSelector & EdgeSelector)
+// Verified with KnightShadows/BloodPort
+namespace strata_selector
+
+pub enum FaceSelectorKind {
+    All,
+    Top,
+    Bottom,
+    Front,
+    Back,
+    Left,
+    Right,
+    Sides,
+    MaxZ,
+    MinZ,
+    MaxX,
+    MinX,
+    MaxY,
+    MinY,
+    Tag,
+    CoordGt,
+    CoordLt,
+}
+
+pub enum EdgeSelectorKind {
+    All,
+    Vertical,
+    Horizontal,
+    TopRim,
+    BottomRim,
+    OuterRim,
+    Seam,
+    Boundary,
+    Sharp,
+}
+
+pub struct SelectorError {
+    pub message: str,
+}
+
+pub fn parse_face_selector_name(s: str) -> FaceSelectorKind fails { SelectorError } {
+    let t = s.trim()
+    let l = t.lower()
+    if l == "all" || l == "*" { return .All }
+    if l == "top" || l == "+z" { return .Top }
+    if l == "bottom" || l == "bot" || l == "-z" { return .Bottom }
+    if l == "front" || l == "-y" { return .Front }
+    if l == "back" || l == "+y" { return .Back }
+    if l == "left" || l == "-x" { return .Left }
+    if l == "right" || l == "+x" { return .Right }
+    if l == "sides" || l == "side" { return .Sides }
+    if l == "max_z" { return .MaxZ }
+    if l == "min_z" { return .MinZ }
+    if l == "max_x" { return .MaxX }
+    if l == "min_x" { return .MinX }
+    if l == "max_y" { return .MaxY }
+    if l == "min_y" { return .MinY }
+    if t.starts_with("tag:") { return .Tag }
+    if l.starts_with("z>") || l.starts_with("x>") || l.starts_with("y>") { return .CoordGt }
+    if l.starts_with("z<") || l.starts_with("x<") || l.starts_with("y<") { return .CoordLt }
+    fail SelectorError { message: "unknown face selector '$t'" }
+}
+
+pub fn parse_edge_selector_name(s: str) -> EdgeSelectorKind fails { SelectorError } {
+    let l = s.trim().lower()
+    if l == "all" || l == "*" { return .All }
+    if l == "vertical" || l == "vert" { return .Vertical }
+    if l == "horizontal" || l == "horiz" { return .Horizontal }
+    if l == "top_rim" || l == "top" { return .TopRim }
+    if l == "bottom_rim" || l == "bottom" || l == "bot_rim" { return .BottomRim }
+    if l == "outer_rim" || l == "outer" { return .OuterRim }
+    if l == "seam" { return .Seam }
+    if l == "boundary" { return .Boundary }
+    if l.starts_with("sharp") { return .Sharp }
+    fail SelectorError { message: "unknown edge selector '$s'" }
+}
+
+pub fn face_selector_label(k: FaceSelectorKind) -> str {
+    match k {
+        .All => "all",
+        .Top => "top",
+        .Bottom => "bottom",
+        .Front => "front",
+        .Back => "back",
+        .Left => "left",
+        .Right => "right",
+        .Sides => "sides",
+        .MaxZ => "max_z",
+        .MinZ => "min_z",
+        .MaxX => "max_x",
+        .MinX => "min_x",
+        .MaxY => "max_y",
+        .MinY => "min_y",
+        .Tag => "tag",
+        .CoordGt => "coord_gt",
+        .CoordLt => "coord_lt",
+    }
+}
+
+pub fn transform(input: str) -> str {
+    let trimmed = input.trim()
+    if trimmed.is_empty() { return "" }
+    try {
+        let k = parse_face_selector_name(trimmed)?
+        face_selector_label(k)
+    } catch {
+        SelectorError { message: msg } => "error=$msg",
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "face selector aliases parse identically to sculta" {
+    assert transform("+z") == "top"
+    assert transform("bot") == "bottom"
+    assert transform("SIDE") == "sides"
+    assert transform("tag:bevel") == "tag"
+    assert transform("z>0.5") == "coord_gt"
+    assert transform("x<1.0") == "coord_lt"
+}
+
+test "edge selector names parse cleanly" {
+    let k1 = parse_edge_selector_name("top_rim")?
+    let k2 = parse_edge_selector_name("vertical")?
+    let k3 = parse_edge_selector_name("seam")?
+    assert match k1 { .TopRim => true, _ => false }
+    assert match k2 { .Vertical => true, _ => false }
+    assert match k3 { .Seam => true, _ => false }
+}

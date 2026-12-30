@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_lang_compact",
+  "source": "crates/sculta-lang/src/compact.rs",
+  "effects": "Pure"
+}

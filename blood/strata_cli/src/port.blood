@@ -1,0 +1,64 @@
+// Ported from wrong-nebula/sculta: crates/sculta-cli/src/main.rs (command registry & router)
+// Verified with KnightShadows/BloodPort
+namespace strata_cli
+
+pub fn is_known_command(cmd: str) -> bool {
+    let c = cmd.trim().lower()
+    c == "eval" || c == "lint" || c == "render" || c == "draw" || c == "inspect"
+        || c == "convert" || c == "ledger" || c == "spec" || c == "doctor" || c == "version"
+}
+
+pub fn command_summary(cmd: str) -> str {
+    let c = cmd.trim().lower()
+    if c == "eval" { return "strata eval [--dialect pipe|compact] [--unit UNIT] [--out FILE] [--render PNG] [file|-]" }
+    if c == "lint" { return "strata lint [--profile general|mechanical|print|visual] [--json] [file|-]" }
+    if c == "render" { return "strata render --out PNG [--size PX] [--view quad|front|back|right|left|top|iso] [file|-]" }
+    if c == "draw" { return "strata draw --out SVG [--callouts] [--fit SPEC] [file|-]" }
+    if c == "inspect" { return "strata inspect [--unit UNIT] [--json] <file>" }
+    if c == "convert" { return "strata convert [--from FMT] [--to FMT] -o FILE <input>" }
+    if c == "ledger" { return "strata ledger [--json] [session.jsonl|-]" }
+    if c == "spec" { return "strata spec [--dialect pipe|compact] [--topic TOPIC] [--gbnf]" }
+    if c == "doctor" { return "strata doctor [--json]" }
+    if c == "version" { return "strata version | strata --version | strata -V" }
+    "unknown command '$cmd'"
+}
+
+pub fn transform(input: str) -> str {
+    let t = input.trim()
+    if t.is_empty() { return command_summary("eval") }
+    command_summary(t)
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "all 10 strata CLI commands recognized" {
+    assert is_known_command("eval")
+    assert is_known_command("lint")
+    assert is_known_command("render")
+    assert is_known_command("draw")
+    assert is_known_command("inspect")
+    assert is_known_command("convert")
+    assert is_known_command("ledger")
+    assert is_known_command("spec")
+    assert is_known_command("doctor")
+    assert is_known_command("version")
+    assert !is_known_command("nonexistent")
+}
+
+test "command summary returns usage" {
+    assert command_summary("doctor") == "strata doctor [--json]"
+    assert command_summary("version") == "strata version | strata --version | strata -V"
+}

@@ -1,0 +1,86 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/boundary.rs (core winding checks)
+// Verified with KnightShadows/BloodPort
+namespace strata_boundary
+
+pub struct EdgePair {
+    pub a: u64,
+    pub b: u64,
+}
+
+pub struct BoundaryError {
+    pub message: str,
+}
+
+pub fn undir_edge(a: u64, b: u64) -> EdgePair {
+    if a < b {
+        EdgePair { a: a, b: b }
+    } else {
+        EdgePair { a: b, b: a }
+    }
+}
+
+pub fn validate_face_loop(verts: Vec<u64>, fi: u64) fails { BoundaryError } {
+    let n = verts.len()
+    if n < 3u64 {
+        fail BoundaryError { message: "winding_plan: face $fi has fewer than 3 vertices" }
+    }
+    let i: u64 = 0u64
+    while i < n {
+        let j: u64 = i + 1u64
+        while j < n {
+            if verts[i] == verts[j] {
+                let dup = verts[i]
+                fail BoundaryError { message: "winding_plan: face $fi contains duplicate vertex $dup" }
+            }
+            j = j + 1u64
+        }
+        i = i + 1u64
+    }
+}
+
+pub fn edge_direction_forward(u: u64, v: u64) -> bool {
+    u < v
+}
+
+pub fn edges_consistently_oriented(d0: bool, d1: bool) -> bool {
+    d0 != d1
+}
+
+pub fn transform(input: str) -> str {
+    input.clone()
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "undir_edge canonicalizes ordering" {
+    let e1 = undir_edge(5u64, 2u64)
+    let e2 = undir_edge(2u64, 5u64)
+    assert e1.a == 2u64 && e1.b == 5u64
+    assert e2.a == 2u64 && e2.b == 5u64
+}
+
+test "consistent orientation requires opposite traversal" {
+    assert edges_consistently_oriented(edge_direction_forward(0u64, 1u64), edge_direction_forward(1u64, 0u64))
+    assert !edges_consistently_oriented(edge_direction_forward(0u64, 1u64), edge_direction_forward(0u64, 1u64))
+}
+
+test "validate_face_loop accepts triangle" {
+    let tri = Vec.new<u64>()
+    tri.push(0u64)
+    tri.push(1u64)
+    tri.push(2u64)
+    validate_face_loop(tri, 0u64)?
+}

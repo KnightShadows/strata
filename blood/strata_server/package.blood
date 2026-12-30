@@ -1,0 +1,4 @@
+Package {
+    name: "strata_server"
+    entry: "strata_server.main"
+}

@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_codecs",
+  "source": "crates/sculta-core/src/codecs.rs",
+  "effects": "Pure"
+}

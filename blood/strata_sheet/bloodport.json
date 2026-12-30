@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_sheet",
+  "source": "crates/sculta-sheet/src/lib.rs",
+  "effects": "Pure"
+}

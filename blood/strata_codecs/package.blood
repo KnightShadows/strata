@@ -1,0 +1,4 @@
+Package {
+    name: "strata_codecs"
+    entry: "strata_codecs.main"
+}

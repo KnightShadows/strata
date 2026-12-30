@@ -1,0 +1,54 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/repair.rs (RepairReport & summary)
+// Verified with KnightShadows/BloodPort
+namespace strata_repair
+
+pub struct RepairReport {
+    pub welded_verts: u64 = 0u64,
+    pub removed_degenerate_faces: u64 = 0u64,
+    pub removed_duplicate_faces: u64 = 0u64,
+    pub split_t_junctions: u64 = 0u64,
+    pub flipped_faces: u64 = 0u64,
+    pub holes_filled: u64 = 0u64,
+    pub fill_triangles: u64 = 0u64,
+    pub watertight_after: bool = true,
+    pub non_manifold_before: u64 = 0u64,
+    pub non_manifold_after: u64 = 0u64,
+    pub boundary_before: u64 = 0u64,
+    pub boundary_after: u64 = 0u64,
+}
+
+pub fn repair_summary(r: RepairReport, name: str) -> str {
+    let wt = if r.watertight_after { "ok" } else { "OPEN" }
+    "repair($name): WT=$wt NM=${r.non_manifold_before}->${r.non_manifold_after} B=${r.boundary_before}->${r.boundary_after} (welded=${r.welded_verts} degen=${r.removed_degenerate_faces} dup=${r.removed_duplicate_faces} tjunc=${r.split_t_junctions} flipped=${r.flipped_faces} holes=${r.holes_filled} fill_tris=${r.fill_triangles})"
+}
+
+pub fn transform(input: str) -> str {
+    input.clone()
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "repair summary format matches strata" {
+    let r = RepairReport {
+        welded_verts: 2u64,
+        holes_filled: 1u64,
+        fill_triangles: 4u64,
+        boundary_before: 4u64,
+        boundary_after: 0u64,
+        watertight_after: true,
+    }
+    assert repair_summary(r, "flange") == "repair(flange): WT=ok NM=0->0 B=4->0 (welded=2 degen=0 dup=0 tjunc=0 flipped=0 holes=1 fill_tris=4)"
+}

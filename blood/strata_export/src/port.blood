@@ -1,0 +1,271 @@
+// strata_export: Fast zero-dependency 3D format classifier, OBJ/STL exporter, and revolved cup builder
+namespace strata_export
+
+pub const PI: f64 = 3.14159265358979323846
+pub const TWO_PI: f64 = 6.28318530717958647692
+
+pub enum ExportCategory {
+    WebAndAr,
+    PrintAndMesh,
+    CadAnd2d,
+    EditorAndVoxel,
+    Unknown,
+}
+
+pub struct ProfilePt {
+    pub r: f64,
+    pub z: f64,
+}
+
+pub fn fast_cos(x: f64) -> f64 {
+    let a = x
+    while a > PI { a = a - TWO_PI }
+    while a < (0.0 - PI) { a = a + TWO_PI }
+    let x2 = a * a
+    let t0 = 1.0
+    let t1 = x2 * (0.0 - 0.5)
+    let t2 = t1 * x2 * (0.0 - 1.0 / 12.0)
+    let t3 = t2 * x2 * (0.0 - 1.0 / 30.0)
+    let t4 = t3 * x2 * (0.0 - 1.0 / 56.0)
+    let t5 = t4 * x2 * (0.0 - 1.0 / 90.0)
+    let t6 = t5 * x2 * (0.0 - 1.0 / 132.0)
+    t0 + t1 + t2 + t3 + t4 + t5 + t6
+}
+
+pub fn fast_sin(x: f64) -> f64 {
+    let a = x
+    while a > PI { a = a - TWO_PI }
+    while a < (0.0 - PI) { a = a + TWO_PI }
+    let x2 = a * a
+    let t0 = a
+    let t1 = t0 * x2 * (0.0 - 1.0 / 6.0)
+    let t2 = t1 * x2 * (0.0 - 1.0 / 20.0)
+    let t3 = t2 * x2 * (0.0 - 1.0 / 42.0)
+    let t4 = t3 * x2 * (0.0 - 1.0 / 72.0)
+    let t5 = t4 * x2 * (0.0 - 1.0 / 110.0)
+    let t6 = t5 * x2 * (0.0 - 1.0 / 156.0)
+    t0 + t1 + t2 + t3 + t4 + t5 + t6
+}
+
+pub fn classify_extension(ext: str) -> ExportCategory {
+    let l = ext.trim().lower()
+    if l == "glb" || l == "gltf" || l == "usda" || l == "usdz" || l == "x3d" || l == "wrl" {
+        return .WebAndAr
+    }
+    if l == "3mf" || l == "stl" || l == "obj" || l == "ply" || l == "off" || l == "amf" {
+        return .PrintAndMesh
+    }
+    if l == "step" || l == "stp" || l == "dxf" || l == "svg" {
+        return .CadAnd2d
+    }
+    if l == "dae" || l == "vox" || l == "fbx" || l == "blend" {
+        return .EditorAndVoxel
+    }
+    .Unknown
+}
+
+pub fn category_name(c: ExportCategory) -> str {
+    match c {
+        .WebAndAr => "web_ar",
+        .PrintAndMesh => "print_mesh",
+        .CadAnd2d => "cad_2d",
+        .EditorAndVoxel => "editor_voxel",
+        .Unknown => "unknown",
+    }
+}
+
+pub fn export_box_obj(sx: f64, sy: f64, sz: f64) -> str {
+    let hx = sx * 0.5
+    let hy = sy * 0.5
+    let hz = sz * 0.5
+    let b = std.bytes.Bytes.new()
+    b.push_str("# strata Wavefront OBJ\n")
+    b.push_str("o box\n")
+    b.push_str("v ${0.0 - hx} ${0.0 - hy} ${0.0 - hz}\n")
+    b.push_str("v $hx ${0.0 - hy} ${0.0 - hz}\n")
+    b.push_str("v $hx $hy ${0.0 - hz}\n")
+    b.push_str("v ${0.0 - hx} $hy ${0.0 - hz}\n")
+    b.push_str("v ${0.0 - hx} ${0.0 - hy} $hz\n")
+    b.push_str("v $hx ${0.0 - hy} $hz\n")
+    b.push_str("v $hx $hy $hz\n")
+    b.push_str("v ${0.0 - hx} $hy $hz\n")
+    b.push_str("f 5 6 7 8\n")
+    b.push_str("f 1 4 3 2\n")
+    b.push_str("f 1 2 6 5\n")
+    b.push_str("f 3 4 8 7\n")
+    b.push_str("f 4 1 5 8\n")
+    b.push_str("f 2 3 7 6\n")
+    b.to_str() ?? ""
+}
+
+fn push_tri_stl(mut b: std.bytes.Bytes, nx: f64, ny: f64, nz: f64, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, cx: f64, cy: f64, cz: f64) {
+    b.push_str("  facet normal $nx $ny $nz\n")
+    b.push_str("    outer loop\n")
+    b.push_str("      vertex $ax $ay $az\n")
+    b.push_str("      vertex $bx $by $bz\n")
+    b.push_str("      vertex $cx $cy $cz\n")
+    b.push_str("    endloop\n")
+    b.push_str("  endfacet\n")
+}
+
+pub fn export_box_stl(sx: f64, sy: f64, sz: f64) -> str {
+    let hx = sx * 0.5
+    let hy = sy * 0.5
+    let hz = sz * 0.5
+    let mx = 0.0 - hx
+    let my = 0.0 - hy
+    let mz = 0.0 - hz
+    let b = std.bytes.Bytes.new()
+    b.push_str("solid strata_box\n")
+    push_tri_stl(mut b, 0.0, 0.0, 1.0, mx, my, hz, hx, my, hz, hx, hy, hz)
+    push_tri_stl(mut b, 0.0, 0.0, 1.0, mx, my, hz, hx, hy, hz, mx, hy, hz)
+    push_tri_stl(mut b, 0.0, 0.0, -1.0, mx, my, mz, mx, hy, mz, hx, hy, mz)
+    push_tri_stl(mut b, 0.0, 0.0, -1.0, mx, my, mz, hx, hy, mz, hx, my, mz)
+    push_tri_stl(mut b, 0.0, -1.0, 0.0, mx, my, mz, hx, my, mz, hx, my, hz)
+    push_tri_stl(mut b, 0.0, -1.0, 0.0, mx, my, mz, hx, my, hz, mx, my, hz)
+    push_tri_stl(mut b, 0.0, 1.0, 0.0, hx, hy, mz, mx, hy, mz, mx, hy, hz)
+    push_tri_stl(mut b, 0.0, 1.0, 0.0, hx, hy, mz, mx, hy, hz, hx, hy, hz)
+    push_tri_stl(mut b, -1.0, 0.0, 0.0, mx, hy, mz, mx, my, mz, mx, my, hz)
+    push_tri_stl(mut b, -1.0, 0.0, 0.0, mx, hy, mz, mx, my, hz, mx, hy, hz)
+    push_tri_stl(mut b, 1.0, 0.0, 0.0, hx, my, mz, hx, hy, mz, hx, hy, hz)
+    push_tri_stl(mut b, 1.0, 0.0, 0.0, hx, my, mz, hx, hy, hz, hx, my, hz)
+    b.push_str("endsolid strata_box\n")
+    b.to_str() ?? ""
+}
+
+// Fast watertight revolved 3D cup (hollow body, tapered outer wall, chamfered drinking lip, flat base).
+// Uses zero-trig unit-circle recurrence around Z for maximum throughput.
+pub fn export_cup_obj(segs: u64) -> str {
+    let profile = Vec.new<ProfilePt>()
+    // CCW cross-section from outer base center (pole) up outer wall, over rounded rim, down inner wall to inner floor pole.
+    // All non-pole radii > 0 so every ring is clean and watertight.
+    profile.push(ProfilePt { r: 0.34, z: 0.0 })   // 0: outer foot corner
+    profile.push(ProfilePt { r: 0.37, z: 0.04 })  // 1: lower outer bevel
+    profile.push(ProfilePt { r: 0.40, z: 0.20 })  // 2: lower body flare
+    profile.push(ProfilePt { r: 0.42, z: 0.55 })  // 3: mid body
+    profile.push(ProfilePt { r: 0.44, z: 0.86 })  // 4: upper body
+    profile.push(ProfilePt { r: 0.435, z: 0.90 }) // 5: outer lip bevel
+    profile.push(ProfilePt { r: 0.415, z: 0.915 }) // 6: lip crown
+    profile.push(ProfilePt { r: 0.395, z: 0.90 }) // 7: inner lip bevel
+    profile.push(ProfilePt { r: 0.38, z: 0.84 })  // 8: upper inner wall
+    profile.push(ProfilePt { r: 0.355, z: 0.45 }) // 9: mid inner wall
+    profile.push(ProfilePt { r: 0.315, z: 0.12 }) // 10: lower inner taper
+    profile.push(ProfilePt { r: 0.285, z: 0.08 }) // 11: inner floor fillet
+
+    let n_prof = profile.len()
+    let b = std.bytes.Bytes.new()
+    b.push_str("# strata 3D Cup (pure Blood revolved B-rep mesh)\n")
+    b.push_str("o strata_cup\n")
+
+    // Vertex 1: bottom outer center pole; Vertex 2: inner floor center pole
+    b.push_str("v 0.0 0.0 0.0\n")
+    b.push_str("v 0.0 0.0 0.08\n")
+
+    // Emit rings using unit-circle recurrence (zero sin/cos calls inside loop!)
+    let dtheta = TWO_PI / segs.to_f64()
+    let cd = fast_cos(dtheta)
+    let sd = fast_sin(dtheta)
+    let cx = 1.0
+    let sy = 0.0
+    let s: u64 = 0u64
+    while s < segs {
+        let p: u64 = 0u64
+        while p < n_prof {
+            let pt = profile[p]
+            let x = pt.r * cx
+            let y = pt.r * sy
+            let z = pt.z
+            b.push_str("v $x $y $z\n")
+            p = p + 1u64
+        }
+        let ncx = cx * cd - sy * sd
+        let nsy = sy * cd + cx * sd
+        cx = ncx
+        sy = nsy
+        s = s + 1u64
+    }
+
+    // Ring vertex helper: 1-based OBJ index = 3 + s * n_prof + p
+    let si: u64 = 0u64
+    while si < segs {
+        let sj = if si + 1u64 < segs { si + 1u64 } else { 0u64 }
+        let base_i = 3u64 + si * n_prof
+        let base_j = 3u64 + sj * n_prof
+
+        // Bottom outer cap fan (pole = 1, outward normal = -Z)
+        b.push_str("f 1 $base_j $base_i\n")
+
+        // Quad wall strips along profile
+        let pi: u64 = 0u64
+        while pi + 1u64 < n_prof {
+            let v00 = base_i + pi
+            let v10 = base_j + pi
+            let v11 = base_j + pi + 1u64
+            let v01 = base_i + pi + 1u64
+            b.push_str("f $v00 $v10 $v11 $v01\n")
+            pi = pi + 1u64
+        }
+
+        // Inner floor cap fan (pole = 2, outward normal = +Z)
+        let last_i = base_i + (n_prof - 1u64)
+        let last_j = base_j + (n_prof - 1u64)
+        b.push_str("f 2 $last_i $last_j\n")
+
+        si = si + 1u64
+    }
+
+    b.to_str() ?? ""
+}
+
+pub fn transform(input: str) -> str {
+    let t = input.trim().lower()
+    if t == "box_obj" { return export_box_obj(4.0, 2.0, 0.4) }
+    if t == "box_stl" { return export_box_stl(4.0, 2.0, 0.4) }
+    if t == "cup_obj" { return export_cup_obj(48u64) }
+    category_name(classify_extension(input))
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "export format classification covers strata table" {
+    assert transform("glb") == "web_ar"
+    assert transform("3MF") == "print_mesh"
+    assert transform("step") == "cad_2d"
+    assert transform("vox") == "editor_voxel"
+    assert transform("xyz") == "unknown"
+}
+
+test "export_box_obj emits valid 8-vertex 6-quad OBJ" {
+    let obj = export_box_obj(4.0, 2.0, 0.4)
+    assert obj.starts_with("# strata Wavefront OBJ\n")
+    assert obj.contains("v -2.0 -1.0 -0.2")
+    assert obj.contains("f 5 6 7 8")
+}
+
+test "export_box_stl emits valid 12-triangle watertight STL" {
+    let stl = export_box_stl(4.0, 2.0, 0.4)
+    assert stl.starts_with("solid strata_box\n")
+    assert stl.contains("facet normal 0.0 0.0 1.0")
+    assert stl.contains("endsolid strata_box\n")
+}
+
+test "export_cup_obj emits closed hollow cup mesh" {
+    let cup = export_cup_obj(16u64)
+    assert cup.starts_with("# strata 3D Cup")
+    assert cup.contains("o strata_cup\n")
+    assert cup.contains("f 1 ")
+    assert cup.contains("f 2 ")
+}

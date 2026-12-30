@@ -1,0 +1,4 @@
+Package {
+    name: "strata_edge_split"
+    entry: "strata_edge_split.main"
+}

@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_mcp",
+  "source": "crates/sculta-mcp/src/main.rs",
+  "effects": "std.sys.Host"
+}

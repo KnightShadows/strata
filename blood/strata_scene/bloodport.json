@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_scene",
+  "source": "crates/sculta-core/src/scene.rs",
+  "effects": "Pure"
+}

@@ -1,0 +1,50 @@
+// Ported from wrong-nebula/sculta: crates/strata-cad/src/lib.rs (error categories & module contract)
+// Verified with KnightShadows/BloodPort
+namespace strata_cad
+
+pub enum CadErrorKind {
+    StepParse,
+    Nurbs,
+    InvalidOption,
+    InvalidFit,
+    InvalidGeometry,
+    Export,
+    Lang,
+}
+
+pub fn cad_error_message(kind: CadErrorKind, detail: str) -> str {
+    match kind {
+        .StepParse => "STEP parse error: $detail",
+        .Nurbs => "NURBS error: $detail",
+        .InvalidOption => "invalid CNC profile or option: $detail",
+        .InvalidFit => "ISO 286 fit error: $detail",
+        .InvalidGeometry => "invalid or empty geometry: $detail",
+        .Export => "export error: $detail",
+        .Lang => "strata-lang evaluation error: $detail",
+    }
+}
+
+pub fn transform(input: str) -> str {
+    cad_error_message(.InvalidFit, input.trim())
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "cad error formatting matches strata-cad" {
+    assert cad_error_message(.StepParse, "bad header") == "STEP parse error: bad header"
+    assert cad_error_message(.InvalidFit, "Z99") == "ISO 286 fit error: Z99"
+    assert cad_error_message(.Nurbs, "degree 0") == "NURBS error: degree 0"
+}

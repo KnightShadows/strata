@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_wasm",
+  "source": "crates/sculta-wasm/src/lib.rs",
+  "effects": "Pure"
+}

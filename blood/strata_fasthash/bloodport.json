@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_fasthash",
+  "source": "crates/sculta-core/src/fasthash.rs",
+  "effects": "Pure"
+}

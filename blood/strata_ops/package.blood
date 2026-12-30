@@ -1,0 +1,4 @@
+Package {
+    name: "strata_ops"
+    entry: "strata_ops.main"
+}

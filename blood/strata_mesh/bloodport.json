@@ -1,0 +1,5 @@
+{
+  "unit": "sculta_mesh",
+  "source": "crates/sculta-core/src/mesh.rs",
+  "effects": "Pure"
+}

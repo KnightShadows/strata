@@ -1,0 +1,95 @@
+// Ported from wrong-nebula/sculta: crates/sculta-core/src/fasthash.rs
+// Verified with KnightShadows/BloodPort
+namespace strata_fasthash
+
+pub const MULTIPLIER: u64 = 0x9E3779B97F4A7C15u64
+
+@overflow(wrap)
+fn rotl64(x: u64, n: u64) -> u64 {
+    (x << n) | (x >> (64u64 - n))
+}
+
+@overflow(wrap)
+fn wrap_mul_u64(a: u64, b: u64) -> u64 {
+    a * b
+}
+
+pub struct WordHasher {
+    pub state: u64 = 0u64,
+}
+
+pub fn hasher_new() -> WordHasher {
+    WordHasher { state: 0u64 }
+}
+
+pub fn hasher_absorb(mut h: WordHasher, word: u64) -> WordHasher {
+    h.state = wrap_mul_u64(rotl64(h.state, 26u64) ^ word, MULTIPLIER)
+    h
+}
+
+pub fn hasher_write_bytes(mut h: WordHasher, data: Vec<u8>) -> WordHasher {
+    let n = data.len()
+    let i: u64 = 0u64
+    while i < n {
+        let word: u64 = 0u64
+        let rem = n - i
+        let take = if rem < 8u64 { rem } else { 8u64 }
+        let j: u64 = take
+        while j > 0u64 {
+            j = j - 1u64
+            let b = data[i + j]
+            word = (word << 8u64) | b.to_u64()
+        }
+        h = hasher_absorb(mut h, word)
+        i = i + 8u64
+    }
+    h
+}
+
+pub fn hasher_finish(h: WordHasher) -> u64 {
+    let folded = wrap_mul_u64(h.state ^ (h.state >> 32u64), MULTIPLIER)
+    folded ^ (folded >> 29u64)
+}
+
+pub fn hash_u64_triple(a: u64, b: u64, c: u64) -> u64 {
+    let h = hasher_new()
+    h = hasher_absorb(mut h, a)
+    h = hasher_absorb(mut h, b)
+    h = hasher_absorb(mut h, c)
+    hasher_finish(h)
+}
+
+pub fn transform(input: str) -> str {
+    let h = hasher_new()
+    let raw = std.bytes.of_str(input)
+    h = hasher_write_bytes(mut h, raw)
+    "${hasher_finish(h)}"
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.sys.Host } {
+        let buf = std.bytes.Bytes.new()
+        while true {
+            let n = std.sys.Stdio.read_in(mut buf) ?? 0u64
+            if n == 0u64 { break }
+        }
+        let input = buf.to_str() ?? ""
+        let out = transform(input)
+        let ob = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(ob.view_of()) ?? ()
+        0
+    }
+}
+
+test "word hasher is deterministic" {
+    let h1 = hash_u64_triple(1u64, 2u64, 3u64)
+    let h2 = hash_u64_triple(1u64, 2u64, 3u64)
+    let h3 = hash_u64_triple(1u64, 2u64, 4u64)
+    assert h1 == h2
+    assert h1 != h3
+}
+
+test "empty bytes hash matches zero finish" {
+    let h = hasher_new()
+    assert hasher_finish(h) == 0u64
+}
