@@ -2,6 +2,18 @@
   <img src="assets/logo.png" alt="strata — 3D engine in pure Blood" width="320">
 </p>
 
+<p align="center">
+  <b>Fast, Zero-Dependency Headless 3D Modeling &amp; CAD Engine in Pure Blood</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/KnightShadows/strata/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/KnightShadows/strata/release.yml?branch=main&label=Release&style=flat&colorA=111111&colorB=c41224" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-c41224?style=flat&colorA=111111&colorB=c41224" alt="License: Apache-2.0"></a>
+  <a href="https://blood-lang.org/"><img src="https://img.shields.io/badge/Blood-0.0.25%2B-c41224?style=flat&colorA=111111&colorB=c41224" alt="Blood 0.0.25+"></a>
+  <a href="docs/PORTING.md"><img src="https://img.shields.io/badge/BloodPort-30%2F30%20Gated-c41224?style=flat&colorA=111111&colorB=c41224" alt="BloodPort 30/30 Gated"></a>
+  <a href="https://github.com/KnightShadows/strata/releases"><img src="https://img.shields.io/badge/Platforms-Linux%20%7C%20macOS%20%7C%20Windows-c41224?style=flat&colorA=111111&colorB=c41224" alt="Platforms: Linux | macOS | Windows"></a>
+</p>
+
 This project is an updated version in pure Blood of [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta).
 
 A fast, zero-dependency headless 3D modeling & CAD engine written in pure [Blood](https://blood-lang.org/), ported and verified unit-by-unit with [KnightShadows/BloodPort](https://github.com/KnightShadows/BloodPort).
