@@ -20,6 +20,7 @@ pub fn dispatch(input: str) -> str {
     let t = input.trim().lower()
     if t.is_empty() || t == "help" { return help_text() }
     if t == "version" { return "strata $VERSION (pure Blood)\n" }
+    if t == "mtl" { return strata.export.export_materials_mtl() }
     if t == "box" || t == "box_obj" { return strata.export.export_box_obj(4.0, 2.0, 0.4) }
     if t == "box_stl" { return strata.export.export_box_stl(4.0, 2.0, 0.4) }
     if t == "cup" || t == "cup_obj" { return strata.export.export_cup_obj(48u64) }

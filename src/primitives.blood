@@ -157,6 +157,31 @@ pub fn bowl_profile() -> Vec<ProfilePt> {
     p
 }
 
+// Chaikin corner-cutting subdivision for silky-smooth revolved silhouettes.
+// Pins the first and last control points so the flat base and inner floor stay crisp.
+pub fn smooth_profile(pts: Vec<ProfilePt>, passes: u64) -> Vec<ProfilePt> {
+    let cur = pts.clone()
+    let pass: u64 = 0u64
+    while pass < passes {
+        let n = cur.len()
+        if n < 3u64 { return cur.clone() }
+        let next = Vec.new<ProfilePt>()
+        next.push(ProfilePt { r: cur[0].r, z: cur[0].z })
+        let i: u64 = 0u64
+        while i + 1u64 < n {
+            let a = cur[i]
+            let b = cur[i + 1u64]
+            next.push(ProfilePt { r: 0.75 * a.r + 0.25 * b.r, z: 0.75 * a.z + 0.25 * b.z })
+            next.push(ProfilePt { r: 0.25 * a.r + 0.75 * b.r, z: 0.25 * a.z + 0.75 * b.z })
+            i = i + 1u64
+        }
+        next.push(ProfilePt { r: cur[n - 1u64].r, z: cur[n - 1u64].z })
+        cur = next
+        pass = pass + 1u64
+    }
+    cur.clone()
+}
+
 // Revolved unit-circle test helper verifying zero drift over high segment counts (e.g., 512+).
 pub fn max_unit_circle_drift(segs: u64) -> f64 {
     let dtheta = strata.math.TWO_PI / segs.to_f64()
