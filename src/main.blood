@@ -60,7 +60,7 @@ pub fn dispatch_result(input: str) -> CmdResult {
     if t.is_empty() || t == "help" { return ok_res(help_text()) }
     if t == "version" { return ok_res("strata $VERSION (pure Blood)\n") }
     if t == "list" || t == "catalog" { return ok_res(strata.catalog.list_objects()) }
-    if t == "count" { return ok_res("${strata.catalog.count_objects()}\n") }
+    if t == "count" { return ok_res("${strata.catalog.count_total_objects()} (${strata.catalog.count_objects()} base + ${strata.catalog.VARIANT_COUNT} parametric variants #0..#999999)\n") }
     if t == "mtl" { return ok_res(strata.export.export_materials_mtl()) }
     if t == "city_mtl" { return ok_res(strata.city.export_city_mtl()) }
     if t == "city_obj" || t == "city" { return ok_res(strata.city.export_city_obj()) }

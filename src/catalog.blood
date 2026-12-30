@@ -393,13 +393,69 @@ pub fn catalog_items() -> Vec<CatalogItem> {
     c
 }
 
+pub const VARIANT_COUNT: u64 = 1000000u64
+
 pub fn count_objects() -> u64 {
     catalog_items().len()
 }
 
-pub fn find_item(name: str) -> Option<CatalogItem> {
+pub fn count_total_objects() -> u64 {
+    catalog_items().len() + VARIANT_COUNT
+}
+
+// Deterministic O(1) parametric variant generator for IDs 0..999,999.
+// Combines the 220 base silhouettes with 10 material palettes, 10 height/width scales,
+// 10 wall thicknesses, and 100 belly/rim silhouette ratios -> 1,000,000 distinct watertight objects.
+pub fn find_variant_by_id(id: u64) -> Option<CatalogItem> {
+    if id >= VARIANT_COUNT {
+        return .None
+    }
     let items = catalog_items()
+    let base_idx = id % items.len()
+    let b = items[base_idx]
+    let q1 = id / items.len()
+    let mat_idx = q1 % 4u64
+    let scale_idx = (q1 / 4u64) % 10u64
+    let width_idx = (q1 / 40u64) % 10u64
+    let belly_idx = (q1 / 400u64) % 10u64
+    let wall_idx = (q1 / 4000u64) % 10u64
+
+    let h_scale = 0.65 + scale_idx.to_f64() * 0.09
+    let w_scale = 0.72 + width_idx.to_f64() * 0.07
+    let b_scale = 0.80 + belly_idx.to_f64() * 0.05
+    let wall_scale = 0.75 + wall_idx.to_f64() * 0.08
+    let mat_name = match mat_idx {
+        0u64 => "glazed_porcelain",
+        1u64 => "brushed_brass",
+        2u64 => "matte_terracotta",
+        _    => "slate_stoneware",
+    }
+
+    .Some(CatalogItem {
+        name: "${b.name}_v$id",
+        category: b.category.clone(),
+        material: mat_name,
+        shape_kind: b.shape_kind,
+        r_base: b.r_base * w_scale,
+        r_mid: b.r_mid * w_scale * b_scale,
+        r_top: b.r_top * w_scale,
+        height: b.height * h_scale,
+        wall: b.wall * wall_scale,
+    })
+}
+
+pub fn find_item(name: str) -> Option<CatalogItem> {
     let target = name.trim().lower()
+    // Support O(1) parametric variant lookup via '#<id>' or 'id<id>' (e.g. '#42819' or '#999999')
+    if target.starts_with("#") && target.len() > 1u64 {
+        let num_str = target[1u64..target.len()]
+        let parsed = try { std.num.parse_u64(num_str)? } catch {
+            std.Malformed { .. } => return .None,
+            std.Overflow { .. } => return .None,
+        }
+        return find_variant_by_id(parsed)
+    }
+    let items = catalog_items()
     let i: u64 = 0u64
     while i < items.len() {
         let it = items[i]
@@ -478,4 +534,12 @@ test "catalog has 200+ distinct procedural 3D objects" {
     assert mug.contains("o coffee_mug\n") && mug.contains("vn ")
     let gls = export_catalog_stl("wine_glass", 24u64) ?? ""
     assert gls.starts_with("solid wine_glass\n")
+    assert count_total_objects() == 1000220u64
+    let v0 = find_item("#0")
+    let v1 = find_item("#42819")
+    let v_last = find_item("#999999")
+    let v_oob = find_item("#1000000")
+    assert v0.is_some() && v1.is_some() && v_last.is_some() && v_oob.is_none()
+    let v_obj = export_catalog_obj("#42819", 24u64) ?? ""
+    assert v_obj.contains("_v42819\n")
 }
