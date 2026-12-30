@@ -3,8 +3,17 @@ namespace strata
 
 pub const VERSION: str = "0.2.0"
 
+fn parse_segs(s: str, default_segs: u64) -> u64 {
+    let trimmed = s.trim()
+    if trimmed.is_empty() { return default_segs }
+    try { std.num.parse_u64(trimmed)? } catch {
+        std.Malformed { .. } => default_segs,
+        std.Overflow { .. } => default_segs,
+    }
+}
+
 fn help_text() -> str {
-    "strata $VERSION — pure Blood 3D modeling engine\n\nCommands (stdin):\n  cup [segs]         Emit watertight revolved 3D cup OBJ (default 48)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  version            Print version\n  help               Print this help\n"
+    "strata $VERSION — pure Blood 3D modeling engine\n\nCommands (stdin):\n  cup [segs]         Emit watertight revolved 3D cup OBJ (default 48)\n  vase [segs]        Emit watertight sculptural vase OBJ (default 64)\n  pawn [segs]        Emit watertight chess pawn OBJ (default 48)\n  bowl [segs]        Emit watertight ceramic bowl OBJ (default 64)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  version            Print version\n  help               Print this help\n"
 }
 
 pub fn dispatch(input: str) -> str {
@@ -14,15 +23,14 @@ pub fn dispatch(input: str) -> str {
     if t == "box" || t == "box_obj" { return strata.export.export_box_obj(4.0, 2.0, 0.4) }
     if t == "box_stl" { return strata.export.export_box_stl(4.0, 2.0, 0.4) }
     if t == "cup" || t == "cup_obj" { return strata.export.export_cup_obj(48u64) }
-    if t.starts_with("cup ") {
-        let rest = t[4..t.len()].trim()
-        let segs = try { std.num.parse_u64(rest)? } catch {
-            std.Malformed { .. } => 48u64,
-            std.Overflow { .. } => 48u64,
-        }
-        return strata.export.export_cup_obj(segs)
-    }
-    "unknown command '$t' (try: cup [segs], box, box_stl, version, help)\n"
+    if t.starts_with("cup ") { return strata.export.export_cup_obj(parse_segs(t[4..t.len()], 48u64)) }
+    if t == "vase" { return strata.export.export_vase_obj(64u64) }
+    if t.starts_with("vase ") { return strata.export.export_vase_obj(parse_segs(t[5..t.len()], 64u64)) }
+    if t == "pawn" { return strata.export.export_pawn_obj(48u64) }
+    if t.starts_with("pawn ") { return strata.export.export_pawn_obj(parse_segs(t[5..t.len()], 48u64)) }
+    if t == "bowl" { return strata.export.export_bowl_obj(64u64) }
+    if t.starts_with("bowl ") { return strata.export.export_bowl_obj(parse_segs(t[5..t.len()], 64u64)) }
+    "unknown command '$t' (try: cup, vase, pawn, bowl, box, box_stl, version, help)\n"
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio } {
@@ -40,9 +48,12 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
     }
 }
 
-test "dispatch handles parameterized cup and version" {
+test "dispatch handles parameterized models and version" {
     assert dispatch("version").contains("0.2.0")
-    assert dispatch("cup 24").starts_with("# strata 3D Cup")
+    assert dispatch("cup 24").contains("o strata_cup")
+    assert dispatch("vase 32").contains("o strata_vase")
+    assert dispatch("pawn 32").contains("o strata_pawn")
+    assert dispatch("bowl 32").contains("o strata_bowl")
     assert dispatch("box").contains("v -2.0 -1.0 -0.2")
     assert dispatch("box_stl").contains("solid strata_box")
 }

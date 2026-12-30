@@ -95,6 +95,68 @@ pub fn default_cup_profile() -> Vec<ProfilePt> {
     profile
 }
 
+pub fn vase_profile() -> Vec<ProfilePt> {
+    let p = Vec.new<ProfilePt>()
+    p.push(ProfilePt { r: 0.24, z: 0.0 })
+    p.push(ProfilePt { r: 0.26, z: 0.05 })
+    p.push(ProfilePt { r: 0.22, z: 0.14 })
+    p.push(ProfilePt { r: 0.36, z: 0.36 })
+    p.push(ProfilePt { r: 0.43, z: 0.62 })
+    p.push(ProfilePt { r: 0.38, z: 0.86 })
+    p.push(ProfilePt { r: 0.21, z: 1.08 })
+    p.push(ProfilePt { r: 0.17, z: 1.24 })
+    p.push(ProfilePt { r: 0.24, z: 1.38 })
+    p.push(ProfilePt { r: 0.26, z: 1.43 })
+    p.push(ProfilePt { r: 0.245, z: 1.46 })
+    p.push(ProfilePt { r: 0.215, z: 1.43 })
+    p.push(ProfilePt { r: 0.14, z: 1.24 })
+    p.push(ProfilePt { r: 0.17, z: 1.06 })
+    p.push(ProfilePt { r: 0.33, z: 0.84 })
+    p.push(ProfilePt { r: 0.37, z: 0.62 })
+    p.push(ProfilePt { r: 0.30, z: 0.36 })
+    p.push(ProfilePt { r: 0.17, z: 0.12 })
+    p
+}
+
+pub fn pawn_profile() -> Vec<ProfilePt> {
+    let p = Vec.new<ProfilePt>()
+    p.push(ProfilePt { r: 0.30, z: 0.0 })
+    p.push(ProfilePt { r: 0.30, z: 0.06 })
+    p.push(ProfilePt { r: 0.27, z: 0.10 })
+    p.push(ProfilePt { r: 0.23, z: 0.13 })
+    p.push(ProfilePt { r: 0.21, z: 0.18 })
+    p.push(ProfilePt { r: 0.15, z: 0.34 })
+    p.push(ProfilePt { r: 0.11, z: 0.56 })
+    p.push(ProfilePt { r: 0.095, z: 0.68 })
+    p.push(ProfilePt { r: 0.185, z: 0.72 })
+    p.push(ProfilePt { r: 0.185, z: 0.76 })
+    p.push(ProfilePt { r: 0.10, z: 0.79 })
+    p.push(ProfilePt { r: 0.145, z: 0.86 })
+    p.push(ProfilePt { r: 0.175, z: 0.95 })
+    p.push(ProfilePt { r: 0.15, z: 1.04 })
+    p.push(ProfilePt { r: 0.095, z: 1.10 })
+    p.push(ProfilePt { r: 0.04, z: 1.125 })
+    p
+}
+
+pub fn bowl_profile() -> Vec<ProfilePt> {
+    let p = Vec.new<ProfilePt>()
+    p.push(ProfilePt { r: 0.24, z: 0.0 })
+    p.push(ProfilePt { r: 0.26, z: 0.045 })
+    p.push(ProfilePt { r: 0.34, z: 0.09 })
+    p.push(ProfilePt { r: 0.48, z: 0.20 })
+    p.push(ProfilePt { r: 0.57, z: 0.34 })
+    p.push(ProfilePt { r: 0.60, z: 0.45 })
+    p.push(ProfilePt { r: 0.585, z: 0.485 })
+    p.push(ProfilePt { r: 0.555, z: 0.485 })
+    p.push(ProfilePt { r: 0.54, z: 0.44 })
+    p.push(ProfilePt { r: 0.51, z: 0.33 })
+    p.push(ProfilePt { r: 0.42, z: 0.20 })
+    p.push(ProfilePt { r: 0.29, z: 0.11 })
+    p.push(ProfilePt { r: 0.21, z: 0.075 })
+    p
+}
+
 // Revolved unit-circle test helper verifying zero drift over high segment counts (e.g., 512+).
 pub fn max_unit_circle_drift(segs: u64) -> f64 {
     let dtheta = strata.math.TWO_PI / segs.to_f64()

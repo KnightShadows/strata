@@ -49,15 +49,14 @@ pub fn export_box_stl(sx: f64, sy: f64, sz: f64) -> str {
     b.to_str() ?? ""
 }
 
-// Fast revolved 3D cup OBJ with periodic Newton re-normalization every 32 steps (zero radius drift).
-pub fn export_cup_obj(segs: u64) -> str {
+// Generic fast revolved OBJ generator with periodic Newton re-normalization every 32 steps.
+pub fn export_revolve_obj(name: str, profile: Vec<strata.primitives.ProfilePt>, pole_bottom_z: f64, pole_top_z: f64, segs: u64) -> str {
     let clamped = if segs < 8u64 { 8u64 } else if segs > 512u64 { 512u64 } else { segs }
-    let profile = strata.primitives.default_cup_profile()
     let n_prof = profile.len()
     let b = std.bytes.Bytes.new()
-    b.push_str("# strata 3D Cup (pure Blood unified package)\no strata_cup\n")
-    b.push_str("v 0.0 0.0 0.0\n")
-    b.push_str("v 0.0 0.0 0.08\n")
+    b.push_str("# strata $name (pure Blood unified package)\no $name\n")
+    b.push_str("v 0.0 0.0 $pole_bottom_z\n")
+    b.push_str("v 0.0 0.0 $pole_top_z\n")
 
     let dtheta = strata.math.TWO_PI / clamped.to_f64()
     let cd = strata.math.fast_cos(dtheta)
@@ -101,12 +100,34 @@ pub fn export_cup_obj(segs: u64) -> str {
     b.to_str() ?? ""
 }
 
+pub fn export_cup_obj(segs: u64) -> str {
+    export_revolve_obj("strata_cup", strata.primitives.default_cup_profile(), 0.0, 0.08, segs)
+}
+
+pub fn export_vase_obj(segs: u64) -> str {
+    export_revolve_obj("strata_vase", strata.primitives.vase_profile(), 0.0, 0.10, segs)
+}
+
+pub fn export_pawn_obj(segs: u64) -> str {
+    export_revolve_obj("strata_pawn", strata.primitives.pawn_profile(), 0.0, 1.13, segs)
+}
+
+pub fn export_bowl_obj(segs: u64) -> str {
+    export_revolve_obj("strata_bowl", strata.primitives.bowl_profile(), 0.0, 0.065, segs)
+}
+
 test "unified export emits valid OBJ and STL" {
     let obj = export_box_obj(4.0, 2.0, 0.4)
     assert obj.contains("v -2.0 -1.0 -0.2")
     let stl = export_box_stl(4.0, 2.0, 0.4)
     assert stl.contains("facet normal 0.0 0.0 1.0")
     let cup = export_cup_obj(48u64)
-    assert cup.starts_with("# strata 3D Cup")
+    assert cup.starts_with("# strata strata_cup")
     assert cup.contains("f 1 ") && cup.contains("f 2 ")
+    let vase = export_vase_obj(24u64)
+    assert vase.contains("o strata_vase\n")
+    let pawn = export_pawn_obj(24u64)
+    assert pawn.contains("o strata_pawn\n")
+    let bowl = export_bowl_obj(24u64)
+    assert bowl.contains("o strata_bowl\n")
 }
