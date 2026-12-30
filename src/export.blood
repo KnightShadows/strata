@@ -49,11 +49,6 @@ pub fn export_box_stl(sx: f64, sy: f64, sz: f64) -> str {
     b.to_str() ?? ""
 }
 
-// Delegate to range-reduced strata.math.sqrt_f64 for accurate unit normals at any triangle scale.
-fn fast_sqrt(x: f64) -> f64 {
-    strata.math.sqrt_f64(x)
-}
-
 // Companion PBR Wavefront material library for realistic glazed/metallic shading.
 pub fn export_materials_mtl() -> str {
     "# strata PBR Material Library\n\nnewmtl glazed_porcelain\nKd 0.92 0.90 0.87\nKs 0.45 0.45 0.45\nNs 160.0\nPr 0.18\nPm 0.0\n\nnewmtl brushed_brass\nKd 0.82 0.64 0.32\nKs 0.95 0.82 0.55\nNs 220.0\nPr 0.24\nPm 0.95\n\nnewmtl matte_terracotta\nKd 0.72 0.38 0.26\nKs 0.12 0.10 0.09\nNs 28.0\nPr 0.78\nPm 0.0\n\nnewmtl slate_stoneware\nKd 0.30 0.34 0.38\nKs 0.32 0.34 0.36\nNs 96.0\nPr 0.35\nPm 0.05\n"
@@ -85,7 +80,7 @@ pub fn export_revolve_obj_smooth(name: str, material: str, raw_profile: Vec<stra
             let dr = next.r - prev.r
             let dz = next.z - prev.z
             // Outward normal for CCW profile in (r, z) is (dz, -dr).
-            let len = fast_sqrt(dz * dz + dr * dr)
+            let len = strata.math.sqrt_f64(dz * dz + dr * dr)
             if len > 0.000000001 {
                 nr_arr.push(dz / len)
                 nz_arr.push((0.0 - dr) / len)
@@ -185,7 +180,7 @@ fn push_tri_stl_auto(mut b: std.bytes.Bytes, a: strata.math.Vec3, p1: strata.mat
     let e1 = strata.math.vec3_sub(p1, a)
     let e2 = strata.math.vec3_sub(p2, a)
     let n = strata.math.vec3_cross(e1, e2)
-    let len = fast_sqrt(strata.math.vec3_dot(n, n))
+    let len = strata.math.sqrt_f64(strata.math.vec3_dot(n, n))
     let nx = if len > 0.0 { n.x / len } else { 0.0 }
     let ny = if len > 0.0 { n.y / len } else { 0.0 }
     let nz = if len > 0.0 { n.z / len } else { 1.0 }

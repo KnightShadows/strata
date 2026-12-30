@@ -286,10 +286,6 @@ pub fn export_village_obj() -> str {
     b.to_str() ?? ""
 }
 
-fn fast_sqrt_v(x: f64) -> f64 {
-    strata.math.sqrt_f64(x)
-}
-
 // Render the realistic village diorama with golden-hour sun + cool sky bounce + atmospheric horizon.
 pub fn render_village_png(width: u64, height: u64) -> Vec<u8> {
     let tris = build_village()
@@ -333,7 +329,7 @@ pub fn render_village_png(width: u64, height: u64) -> Vec<u8> {
         let fnx = e1y * e2z - e1z * e2y
         let fny = e1z * e2x - e1x * e2z
         let fnz = e1x * e2y - e1y * e2x
-        let nlen = fast_sqrt_v(fnx * fnx + fny * fny + fnz * fnz)
+        let nlen = strata.math.sqrt_f64(fnx * fnx + fny * fny + fnz * fnz)
         if nlen > 0.0000001 {
             let nx = fnx / nlen; let ny = fny / nlen; let nz = fnz / nlen
             let ax1 = t.ax * cy - t.ay * sy; let ay1 = t.ax * sy + t.ay * cy; let az1 = t.az

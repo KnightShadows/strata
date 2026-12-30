@@ -17,10 +17,6 @@ fn clamp01(x: f64) -> f64 {
     x
 }
 
-fn fast_sqrt(x: f64) -> f64 {
-    strata.math.sqrt_f64(x)
-}
-
 fn aces_filmic(x: f64) -> f64 {
     let v = if x > 0.0 { x } else { 0.0 }
     clamp01((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14))
@@ -29,7 +25,7 @@ fn aces_filmic(x: f64) -> f64 {
 fn to_u8_srgb(c: f64) -> u8 {
     let v = clamp01(c)
     // Fast gamma 2.0 approximation (sqrt) for clean sRGB display lift
-    let s = fast_sqrt(v)
+    let s = strata.math.sqrt_f64(v)
     let scaled = s * 255.0 + 0.5
     if scaled >= 255.0 { return 255u8 }
     if scaled <= 0.0 { return 0u8 }
@@ -187,7 +183,7 @@ fn shade_pixel(nx: f64, ny: f64, nz: f64, mat: RenderMat, vx: f64, vy: f64, vz: 
 
     // Blinn-Phong half-vector for key light
     let hx = lx1 + vx; let hy = ly1 + vy; let hz = lz1 + vz
-    let hlen = fast_sqrt(hx * hx + hy * hy + hz * hz)
+    let hlen = strata.math.sqrt_f64(hx * hx + hy * hy + hz * hz)
     let ndh = if hlen > 0.00001 {
         let dot = (nx * hx + ny * hy + nz * hz) / hlen
         if dot > 0.0 { dot } else { 0.0 }
@@ -254,7 +250,7 @@ fn raster_tri(
                     let nx = w0 * nx0 + w1 * nx1 + w2 * nx2
                     let ny = w0 * ny0 + w1 * ny1 + w2 * ny2
                     let nz = w0 * nz0 + w1 * nz1 + w2 * nz2
-                    let nlen = fast_sqrt(nx * nx + ny * ny + nz * nz)
+                    let nlen = strata.math.sqrt_f64(nx * nx + ny * ny + nz * nz)
                     let unx = if nlen > 0.00001 { nx / nlen } else { 0.0 }
                     let uny = if nlen > 0.00001 { ny / nlen } else { 0.0 }
                     let unz = if nlen > 0.00001 { nz / nlen } else { 1.0 }
@@ -353,7 +349,7 @@ pub fn render_revolve_png(
         let next = if ni + 1u64 < n_prof { profile[ni + 1u64] } else { profile[n_prof - 1u64] }
         let dr = next.r - prev.r
         let dz = next.z - prev.z
-        let len = fast_sqrt(dz * dz + dr * dr)
+        let len = strata.math.sqrt_f64(dz * dz + dr * dr)
         if len > 0.000000001 {
             nr_arr.push(dz / len)
             nz_arr.push((0.0 - dr) / len)
