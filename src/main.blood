@@ -101,8 +101,8 @@ pub fn dispatch(input: str) -> str {
     dispatch_result(input).output
 }
 
-fn write_render(raw_profile: Vec<strata.primitives.ProfilePt>, mat: strata.render.RenderMat, segs: u64) -> u8 needs { std.sys.Stdio } {
-    let png = strata.render.render_revolve_png(raw_profile, mat, 384u64, 384u64, segs)
+fn write_render(raw_profile: Vec<strata.primitives.ProfilePt>, mat: strata.render.RenderMat, segs: u64, pbot: f64, ptop: f64) -> u8 needs { std.sys.Stdio } {
+    let png = strata.render.render_revolve_png(raw_profile, mat, 384u64, 384u64, segs, pbot, ptop)
     let pb = std.bytes.Bytes.from_vec(move png)
     let ok = try {
         std.sys.Stdio.write_out(pb.view_of())?
@@ -113,11 +113,33 @@ fn write_render(raw_profile: Vec<strata.primitives.ProfilePt>, mat: strata.rende
     if ok { 0u8 } else { 1u8 }
 }
 
+fn write_err_and_fail(msg: str) -> u8 needs { std.sys.Stdio } {
+    let eb = std.bytes.of_str("error: $msg\n")
+    try { std.sys.Stdio.write_out(eb.view_of())? } catch { std.sys.IoError { .. } => () }
+    1u8
+}
+
 fn handle_render_cmd(input: str) -> Option<u8> needs { std.sys.Stdio } {
-    if input == "render_cup" { return .Some(write_render(strata.primitives.default_cup_profile(), strata.render.mat_porcelain(), 72u64)) }
-    if input == "render_vase" { return .Some(write_render(strata.primitives.vase_profile(), strata.render.mat_terracotta(), 72u64)) }
-    if input == "render_pawn" { return .Some(write_render(strata.primitives.pawn_profile(), strata.render.mat_brushed_brass(), 72u64)) }
-    if input == "render_bowl" { return .Some(write_render(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), 72u64)) }
+    if input == "render_cup" { return .Some(write_render(strata.primitives.default_cup_profile(), strata.render.mat_porcelain(), 72u64, 0.0, 0.08)) }
+    if input.starts_with("render_cup ") {
+        let segs = try { parse_segs_strict(input[11..input.len()])? } catch { ArgError { message: m } => return .Some(write_err_and_fail(m)) }
+        return .Some(write_render(strata.primitives.default_cup_profile(), strata.render.mat_porcelain(), segs, 0.0, 0.08))
+    }
+    if input == "render_vase" { return .Some(write_render(strata.primitives.vase_profile(), strata.render.mat_terracotta(), 72u64, 0.0, 0.10)) }
+    if input.starts_with("render_vase ") {
+        let segs = try { parse_segs_strict(input[12..input.len()])? } catch { ArgError { message: m } => return .Some(write_err_and_fail(m)) }
+        return .Some(write_render(strata.primitives.vase_profile(), strata.render.mat_terracotta(), segs, 0.0, 0.10))
+    }
+    if input == "render_pawn" { return .Some(write_render(strata.primitives.pawn_profile(), strata.render.mat_brushed_brass(), 72u64, 0.0, 1.13)) }
+    if input.starts_with("render_pawn ") {
+        let segs = try { parse_segs_strict(input[12..input.len()])? } catch { ArgError { message: m } => return .Some(write_err_and_fail(m)) }
+        return .Some(write_render(strata.primitives.pawn_profile(), strata.render.mat_brushed_brass(), segs, 0.0, 1.13))
+    }
+    if input == "render_bowl" { return .Some(write_render(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), 72u64, 0.0, 0.065)) }
+    if input.starts_with("render_bowl ") {
+        let segs = try { parse_segs_strict(input[12..input.len()])? } catch { ArgError { message: m } => return .Some(write_err_and_fail(m)) }
+        return .Some(write_render(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), segs, 0.0, 0.065))
+    }
     .None
 }
 

@@ -59,9 +59,6 @@ fn fast_pow(base: f64, exp: u64) -> f64 {
 }
 
 @overflow(wrap)
-fn wrap_add_u32(a: u32, b: u32) -> u32 { a + b }
-
-@overflow(wrap)
 fn crc32_update(crc: u32, byte: u8) -> u32 {
     let c = crc ^ byte.to_u32()
     let i: u64 = 0u64
@@ -284,7 +281,9 @@ pub fn render_revolve_png(
     mat: RenderMat,
     width: u64,
     height: u64,
-    segs: u64
+    segs: u64,
+    pole_bottom_z: f64,
+    pole_top_z: f64
 ) -> Vec<u8> {
     let profile = strata.primitives.smooth_profile(raw_profile, 2u64)
     let n_prof = profile.len()
@@ -307,12 +306,25 @@ pub fn render_revolve_png(
     if hspan > span { span = hspan }
     let scale = (if width < height { width } else { height }).to_f64() * 0.72 / span
 
-    // Studio backdrop with soft radial vignette + contact shadow under base
-    let npix = width * height
-    let rgb = Vec.new<u8>()
-    let zbuf = Vec.new<f64>()
+    // 3/4 studio camera tilt (rotates around X so user sees inside cup/vase/bowl!)
+    let tilt = 0.44 // ~25 deg downward look
+    let ct = strata.math.fast_cos(tilt)
+    let st = strata.math.fast_sin(tilt)
+    let vx = 0.0
+    let vy = 0.0 - ct
+    let vz = st
+
+    // Derive ground contact shadow position directly from the projected model base (min_z).
     let hy_f = height.to_f64() * 0.5
     let hx_f = width.to_f64() * 0.5
+    let base_screen_y = hy_f - ((min_z - cz) * ct) * scale
+    let shadow_dy = (base_screen_y - hy_f) / hy_f
+    let shadow_rx = (max_r * scale / hx_f) * 1.15
+    if shadow_rx < 0.25 { shadow_rx = 0.25 }
+
+    // Studio backdrop with soft radial vignette + anchored ground contact shadow
+    let rgb = Vec.new<u8>()
+    let zbuf = Vec.new<f64>()
     let y: u64 = 0u64
     while y < height {
         let dy = (y.to_f64() - hy_f) / hy_f
@@ -321,11 +333,10 @@ pub fn render_revolve_png(
             let dx = (x.to_f64() - hx_f) / hx_f
             let dist2 = dx * dx + dy * dy
             let bg = 0.94 - 0.14 * dist2
-            // Soft elliptical ground contact shadow
-            let sdx = dx / 0.42
-            let sdy = (dy - 0.48) / 0.10
+            let sdx = dx / shadow_rx
+            let sdy = (dy - shadow_dy) / (shadow_rx * 0.24)
             let sd2 = sdx * sdx + sdy * sdy
-            let shadow = if sd2 < 1.8 { 0.18 * (1.0 - sd2 / 1.8) } else { 0.0 }
+            let shadow = if sd2 < 1.8 { 0.20 * (1.0 - sd2 / 1.8) } else { 0.0 }
             let val = bg - shadow
             let b_r = to_u8_srgb(val)
             let b_g = to_u8_srgb(val + 0.005)
@@ -357,20 +368,21 @@ pub fn render_revolve_png(
         ni = ni + 1u64
     }
 
-    // 3/4 studio camera tilt (rotates around X so user sees inside cup/vase/bowl!)
-    let tilt = 0.44 // ~25 deg downward look
-    let ct = strata.math.fast_cos(tilt)
-    let st = strata.math.fast_sin(tilt)
-    // View direction in world space (from origin toward camera at (0, -ct, st))
-    let vx = 0.0
-    let vy = 0.0 - ct
-    let vz = st
-
     let dtheta = strata.math.TWO_PI / segs.to_f64()
     let cd = strata.math.fast_cos(dtheta)
     let sd = strata.math.fast_sin(dtheta)
     let cx = 1.0
     let sy = 0.0
+
+    // Projected center poles for bottom outer cap and inner floor / top cap
+    let pbot_z = pole_bottom_z - cz
+    let pbot_sx = hx_f
+    let pbot_sy = hy_f - (pbot_z * ct) * scale
+    let pbot_d = pbot_z * st
+    let ptop_z = pole_top_z - cz
+    let ptop_sx = hx_f
+    let ptop_sy = hy_f - (ptop_z * ct) * scale
+    let ptop_d = ptop_z * st
 
     let si: u64 = 0u64
     while si < segs {
@@ -381,6 +393,23 @@ pub fn render_revolve_png(
             ncx = ncx * sc
             nsy = nsy * sc
         }
+        if si + 1u64 == segs {
+            ncx = 1.0
+            nsy = 0.0
+        }
+
+        // Bottom outer cap fan (outward normal = -Z)
+        let bp = profile[0]
+        let bz = bp.z - cz
+        let bx0 = bp.r * cx;  let by0 = bp.r * sy
+        let bx1 = bp.r * ncx; let by1 = bp.r * nsy
+        raster_tri(width, height, mut rgb, mut zbuf,
+            pbot_sx, pbot_sy, pbot_d, 0.0, 0.0, -1.0,
+            hx_f + bx1 * scale, hy_f - (bz * ct + by1 * st) * scale, bz * st - by1 * ct, 0.0, 0.0, -1.0,
+            hx_f + bx0 * scale, hy_f - (bz * ct + by0 * st) * scale, bz * st - by0 * ct, 0.0, 0.0, -1.0,
+            mat, vx, vy, vz)
+
+        // Wall quad strips
         let pi: u64 = 0u64
         while pi + 1u64 < n_prof {
             let p0 = profile[pi]
@@ -388,13 +417,11 @@ pub fn render_revolve_png(
             let nr0 = nr_arr[pi]; let nz0 = nz_arr[pi]
             let nr1 = nr_arr[pi + 1u64]; let nz1 = nz_arr[pi + 1u64]
 
-            // 4 corners in world space
             let x00 = p0.r * cx;  let y00 = p0.r * sy;  let z00 = p0.z - cz
             let x10 = p0.r * ncx; let y10 = p0.r * nsy; let z10 = p0.z - cz
             let x11 = p1.r * ncx; let y11 = p1.r * nsy; let z11 = p1.z - cz
             let x01 = p1.r * cx;  let y01 = p1.r * sy;  let z01 = p1.z - cz
 
-            // Project (screen_x, screen_y, depth)
             let sx00 = hx_f + x00 * scale; let sy00 = hy_f - (z00 * ct + y00 * st) * scale; let d00 = z00 * st - y00 * ct
             let sx10 = hx_f + x10 * scale; let sy10 = hy_f - (z10 * ct + y10 * st) * scale; let d10 = z10 * st - y10 * ct
             let sx11 = hx_f + x11 * scale; let sy11 = hy_f - (z11 * ct + y11 * st) * scale; let d11 = z11 * st - y11 * ct
@@ -413,6 +440,18 @@ pub fn render_revolve_png(
 
             pi = pi + 1u64
         }
+
+        // Inner floor / top cap fan (outward normal = +Z)
+        let tp = profile[n_prof - 1u64]
+        let tz = tp.z - cz
+        let tx0 = tp.r * cx;  let ty0 = tp.r * sy
+        let tx1 = tp.r * ncx; let ty1 = tp.r * nsy
+        raster_tri(width, height, mut rgb, mut zbuf,
+            ptop_sx, ptop_sy, ptop_d, 0.0, 0.0, 1.0,
+            hx_f + tx0 * scale, hy_f - (tz * ct + ty0 * st) * scale, tz * st - ty0 * ct, 0.0, 0.0, 1.0,
+            hx_f + tx1 * scale, hy_f - (tz * ct + ty1 * st) * scale, tz * st - ty1 * ct, 0.0, 0.0, 1.0,
+            mat, vx, vy, vz)
+
         cx = ncx
         sy = nsy
         si = si + 1u64

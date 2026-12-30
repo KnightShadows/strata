@@ -79,18 +79,28 @@ pub fn export_revolve_obj_smooth(name: str, material: str, raw_profile: Vec<stra
     let nz_arr = Vec.new<f64>()
     let k: u64 = 0u64
     while k < n_prof {
-        let prev = if k > 0u64 { profile[k - 1u64] } else { profile[0] }
-        let next = if k + 1u64 < n_prof { profile[k + 1u64] } else { profile[n_prof - 1u64] }
-        let dr = next.r - prev.r
-        let dz = next.z - prev.z
-        // Outward normal for CCW profile in (r, z) is (dz, -dr).
-        let len = fast_sqrt(dz * dz + dr * dr)
-        if len > 0.000000001 {
-            nr_arr.push(dz / len)
-            nz_arr.push((0.0 - dr) / len)
+        if k == 0u64 {
+            // Keep crisp bottom flat-base normal at outer foot edge.
+            nr_arr.push(0.0)
+            nz_arr.push(-1.0)
+        } else if k + 1u64 == n_prof {
+            // Keep crisp inner-floor / top-cap normal at final ring.
+            nr_arr.push(0.0)
+            nz_arr.push(1.0)
         } else {
-            nr_arr.push(1.0)
-            nz_arr.push(0.0)
+            let prev = profile[k - 1u64]
+            let next = profile[k + 1u64]
+            let dr = next.r - prev.r
+            let dz = next.z - prev.z
+            // Outward normal for CCW profile in (r, z) is (dz, -dr).
+            let len = fast_sqrt(dz * dz + dr * dr)
+            if len > 0.000000001 {
+                nr_arr.push(dz / len)
+                nz_arr.push((0.0 - dr) / len)
+            } else {
+                nr_arr.push(1.0)
+                nz_arr.push(0.0)
+            }
         }
         k = k + 1u64
     }
