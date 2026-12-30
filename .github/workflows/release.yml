@@ -81,7 +81,9 @@ jobs:
         shell: bash
         run: |
           echo "version" | ./bin/${{ matrix.bin }}
-          echo "cup 24" | ./bin/${{ matrix.bin }} | head -n 5
+          echo "cup 24" | ./bin/${{ matrix.bin }} > /tmp/cup.obj
+          head -n 5 /tmp/cup.obj
+          grep -q "^o strata_cup" /tmp/cup.obj
 
       - name: Smoke test binary (Windows)
         if: runner.os == 'Windows'

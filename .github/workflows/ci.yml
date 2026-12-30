@@ -58,7 +58,9 @@ jobs:
         shell: bash
         run: |
           echo "version" | ./strata
-          echo "cup_stl 16" | ./strata | head -n 1 | grep -q "^solid strata_cup"
+          echo "cup_stl 16" | ./strata > /tmp/cup.stl
+          head -n 1 /tmp/cup.stl | grep -q "^solid strata_cup"
+          tail -n 1 /tmp/cup.stl | grep -q "^endsolid strata_cup"
           if echo "bogus_cmd" | ./strata > /dev/null; then
             echo "ERROR: bogus_cmd exited 0"
             exit 1
