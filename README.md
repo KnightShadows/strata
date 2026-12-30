@@ -45,6 +45,12 @@ Every `.obj`, `.stl`, `.mtl`, and `_native.png` below is generated **directly by
 
 ## Install
 
+**Linux / macOS:**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KnightShadows/strata/main/scripts/install.sh | sh
+```
+
 **Windows (PowerShell):**
 
 ```powershell
