@@ -106,8 +106,12 @@ fn push_png_chunk(mut out: Vec<u8>, chunk_type: str, data: Vec<u8>) {
     push_u32_be(mut out, crc ^ 0xFFFFFFFFu32)
 }
 
+pub fn aces_u8(x: f64) -> u8 {
+    to_u8_srgb(aces_filmic(x))
+}
+
 // Pure-Blood spec-compliant PNG encoder (zlib stored DEFLATE blocks + Adler-32 + CRC-32).
-fn encode_png_rgb(w: u64, h: u64, rgb: Vec<u8>) -> Vec<u8> {
+pub fn encode_png_rgb(w: u64, h: u64, rgb: Vec<u8>) -> Vec<u8> {
     let out = Vec.new<u8>()
     // PNG signature
     out.push(137u8); out.push(80u8); out.push(78u8); out.push(71u8)

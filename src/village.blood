@@ -1,0 +1,369 @@
+// Pure-Blood 3D Village / Town Map builder for strata.
+// Generates a complete miniature town (terrain, crossroads, central plaza, fountain,
+// 4 varied cottages with pitched roofs/chimneys/doors/windows, pine trees, and streetlamps)
+// and exports multi-material OBJ + native Z-buffer PBR PNG.
+namespace strata.village
+
+pub struct Tri {
+    pub ax: f64, pub ay: f64, pub az: f64,
+    pub bx: f64, pub by: f64, pub bz: f64,
+    pub cx: f64, pub cy: f64, pub cz: f64,
+    pub mat_id: u8,
+}
+
+fn mat_name(id: u8) -> str {
+    match id {
+        0u8 => "meadow_grass",
+        1u8 => "earth_skirt",
+        2u8 => "stone_road",
+        3u8 => "plaster_wall",
+        4u8 => "terracotta_roof",
+        5u8 => "slate_roof",
+        6u8 => "wood_trim",
+        7u8 => "pine_foliage",
+        8u8 => "fountain_water",
+        9u8 => "warm_window",
+        _ => "stone_plinth",
+    }
+}
+
+fn mat_render(id: u8) -> strata.render.RenderMat {
+    match id {
+        0u8 => strata.render.RenderMat { r: 0.30, g: 0.56, b: 0.24, spec: 0.06, shininess: 8.0 },   // grass
+        1u8 => strata.render.RenderMat { r: 0.34, g: 0.24, b: 0.16, spec: 0.04, shininess: 6.0 },   // earth
+        2u8 => strata.render.RenderMat { r: 0.62, g: 0.60, b: 0.56, spec: 0.10, shininess: 12.0 },  // stone road
+        3u8 => strata.render.RenderMat { r: 0.90, g: 0.85, b: 0.76, spec: 0.12, shininess: 10.0 },  // plaster wall
+        4u8 => strata.render.RenderMat { r: 0.74, g: 0.30, b: 0.20, spec: 0.18, shininess: 18.0 },  // terracotta roof
+        5u8 => strata.render.RenderMat { r: 0.24, g: 0.30, b: 0.38, spec: 0.24, shininess: 22.0 },  // slate roof
+        6u8 => strata.render.RenderMat { r: 0.36, g: 0.22, b: 0.12, spec: 0.10, shininess: 10.0 },  // wood
+        7u8 => strata.render.RenderMat { r: 0.14, g: 0.38, b: 0.20, spec: 0.08, shininess: 10.0 },  // pine
+        8u8 => strata.render.RenderMat { r: 0.20, g: 0.58, b: 0.78, spec: 0.75, shininess: 48.0 },  // water
+        9u8 => strata.render.RenderMat { r: 0.98, g: 0.80, b: 0.38, spec: 0.65, shininess: 32.0 },  // glowing window/lamp
+        _   => strata.render.RenderMat { r: 0.46, g: 0.45, b: 0.44, spec: 0.10, shininess: 10.0 },  // stone plinth
+    }
+}
+
+fn push_tri(mut tris: Vec<Tri>, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, cx: f64, cy: f64, cz: f64, mat_id: u8) {
+    tris.push(Tri {
+        ax: ax, ay: ay, az: az,
+        bx: bx, by: by, bz: bz,
+        cx: cx, cy: cy, cz: cz,
+        mat_id: mat_id,
+    })
+}
+
+fn push_quad(mut tris: Vec<Tri>, x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64, x2: f64, y2: f64, z2: f64, x3: f64, y3: f64, z3: f64, mat_id: u8) {
+    push_tri(mut tris, x0, y0, z0, x1, y1, z1, x2, y2, z2, mat_id)
+    push_tri(mut tris, x0, y0, z0, x2, y2, z2, x3, y3, z3, mat_id)
+}
+
+fn add_box(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, sx: f64, sy: f64, sz: f64, mat_id: u8) {
+    let x0 = cx - sx * 0.5; let x1 = cx + sx * 0.5
+    let y0 = cy - sy * 0.5; let y1 = cy + sy * 0.5
+    let z1 = z0 + sz
+    // Top (+Z)
+    push_quad(mut tris, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, mat_id)
+    // Bottom (-Z)
+    push_quad(mut tris, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, mat_id)
+    // Front (-Y)
+    push_quad(mut tris, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, mat_id)
+    // Back (+Y)
+    push_quad(mut tris, x1, y1, z0, x0, y1, z0, x0, y1, z1, x1, y1, z1, mat_id)
+    // Left (-X)
+    push_quad(mut tris, x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1, mat_id)
+    // Right (+X)
+    push_quad(mut tris, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, mat_id)
+}
+
+fn add_pitched_roof(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, sx: f64, sy: f64, rh: f64, mat_id: u8, gable_mat: u8) {
+    let ov = 0.08
+    let x0 = cx - sx * 0.5 - ov; let x1 = cx + sx * 0.5 + ov
+    let y0 = cy - sy * 0.5 - ov; let y1 = cy + sy * 0.5 + ov
+    let rz = z0 + rh
+    // Two sloped roof planes running along X
+    push_quad(mut tris, x0, y0, z0, x1, y0, z0, x1, cy, rz, x0, cy, rz, mat_id)
+    push_quad(mut tris, x1, y1, z0, x0, y1, z0, x0, cy, rz, x1, cy, rz, mat_id)
+    // Underside cap
+    push_quad(mut tris, x0, y1, z0, x1, y1, z0, x1, y0, z0, x0, y0, z0, gable_mat)
+    // Gable end triangles (-X and +X)
+    push_tri(mut tris, x0, y1, z0, x0, y0, z0, x0, cy, rz, gable_mat)
+    push_tri(mut tris, x1, y0, z0, x1, y1, z0, x1, cy, rz, gable_mat)
+}
+
+fn add_cone(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, r: f64, h: f64, segs: u64, mat_id: u8) {
+    let dtheta = strata.math.TWO_PI / segs.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let ux = 1.0; let uy = 0.0
+    let z1 = z0 + h
+    let i: u64 = 0u64
+    while i < segs {
+        let nx = ux * cd - uy * sd
+        let ny = uy * cd + ux * sd
+        if i + 1u64 == segs { nx = 1.0; ny = 0.0 }
+        let x0 = cx + r * ux; let y0 = cy + r * uy
+        let x1 = cx + r * nx; let y1 = cy + r * ny
+        push_tri(mut tris, x0, y0, z0, x1, y1, z0, cx, cy, z1, mat_id)
+        push_tri(mut tris, cx, cy, z0, x1, y1, z0, x0, y0, z0, mat_id)
+        ux = nx; uy = ny
+        i = i + 1u64
+    }
+}
+
+fn add_cylinder(mut tris: Vec<Tri>, cx: f64, cy: f64, z0: f64, r: f64, h: f64, segs: u64, mat_id: u8) {
+    let dtheta = strata.math.TWO_PI / segs.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let ux = 1.0; let uy = 0.0
+    let z1 = z0 + h
+    let i: u64 = 0u64
+    while i < segs {
+        let nx = ux * cd - uy * sd
+        let ny = uy * cd + ux * sd
+        if i + 1u64 == segs { nx = 1.0; ny = 0.0 }
+        let x0 = cx + r * ux; let y0 = cy + r * uy
+        let x1 = cx + r * nx; let y1 = cy + r * ny
+        push_quad(mut tris, x0, y0, z0, x1, y1, z0, x1, y1, z1, x0, y0, z1, mat_id)
+        push_tri(mut tris, cx, cy, z1, x0, y0, z1, x1, y1, z1, mat_id)
+        push_tri(mut tris, cx, cy, z0, x1, y1, z0, x0, y0, z0, mat_id)
+        ux = nx; uy = ny
+        i = i + 1u64
+    }
+}
+
+fn add_house(mut tris: Vec<Tri>, cx: f64, cy: f64, sx: f64, sy: f64, h: f64, rh: f64, roof_mat: u8) {
+    // Stone foundation plinth
+    add_box(mut tris, cx, cy, 0.0, sx + 0.08, sy + 0.08, 0.08, 10u8)
+    // Main plaster house body
+    add_box(mut tris, cx, cy, 0.08, sx, sy, h, 3u8)
+    // Pitched overhanging roof
+    add_pitched_roof(mut tris, cx, cy, 0.08 + h, sx, sy, rh, roof_mat, 3u8)
+    // Chimney
+    add_box(mut tris, cx + sx * 0.28, cy + sy * 0.18, 0.08 + h + rh * 0.35, 0.14, 0.14, rh * 0.85, 10u8)
+    // Front door (-Y face)
+    add_box(mut tris, cx, cy - sy * 0.5 - 0.015, 0.08, 0.18, 0.03, 0.30, 6u8)
+    // Warm lit windows on front (-Y) and side faces
+    add_box(mut tris, cx - sx * 0.28, cy - sy * 0.5 - 0.015, 0.20, 0.16, 0.03, 0.16, 9u8)
+    add_box(mut tris, cx + sx * 0.28, cy - sy * 0.5 - 0.015, 0.20, 0.16, 0.03, 0.16, 9u8)
+    add_box(mut tris, cx + sx * 0.5 + 0.015, cy, 0.22, 0.03, 0.20, 0.16, 9u8)
+    add_box(mut tris, cx - sx * 0.5 - 0.015, cy, 0.22, 0.03, 0.20, 0.16, 9u8)
+}
+
+fn add_pine_tree(mut tris: Vec<Tri>, cx: f64, cy: f64, s: f64) {
+    add_cylinder(mut tris, cx, cy, 0.0, 0.06 * s, 0.22 * s, 8u64, 6u8)
+    add_cone(mut tris, cx, cy, 0.18 * s, 0.28 * s, 0.36 * s, 10u64, 7u8)
+    add_cone(mut tris, cx, cy, 0.38 * s, 0.22 * s, 0.34 * s, 10u64, 7u8)
+    add_cone(mut tris, cx, cy, 0.56 * s, 0.15 * s, 0.28 * s, 10u64, 7u8)
+}
+
+fn add_lamp(mut tris: Vec<Tri>, cx: f64, cy: f64) {
+    add_cylinder(mut tris, cx, cy, 0.0, 0.025, 0.42, 6u64, 10u8)
+    add_box(mut tris, cx, cy, 0.42, 0.09, 0.09, 0.09, 9u8)
+    add_cone(mut tris, cx, cy, 0.51, 0.08, 0.06, 6u64, 5u8)
+}
+
+pub fn build_village() -> Vec<Tri> {
+    let tris = Vec.new<Tri>()
+
+    // Terrain slab (dark earth base + lush meadow top)
+    add_box(mut tris, 0.0, 0.0, -0.22, 4.8, 4.8, 0.18, 1u8)
+    add_box(mut tris, 0.0, 0.0, -0.04, 4.8, 4.8, 0.04, 0u8)
+
+    // Crossroad cobblestone streets
+    add_box(mut tris, 0.0, 0.0, 0.0, 4.76, 0.52, 0.025, 2u8)
+    add_box(mut tris, 0.0, 0.0, 0.0, 0.52, 4.76, 0.025, 2u8)
+
+    // Central circular stone plaza + tiered water fountain
+    add_cylinder(mut tris, 0.0, 0.0, 0.0, 0.86, 0.03, 24u64, 2u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.03, 0.42, 0.14, 18u64, 10u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.16, 0.35, 0.03, 18u64, 8u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.17, 0.09, 0.24, 12u64, 10u8)
+    add_cylinder(mut tris, 0.0, 0.0, 0.41, 0.18, 0.05, 14u64, 10u8)
+    add_cone(mut tris, 0.0, 0.0, 0.46, 0.08, 0.14, 12u64, 8u8)
+
+    // 4 varied village cottages / homes around the plaza
+    add_house(mut tris, -1.25,  1.20, 0.96, 0.78, 0.54, 0.38, 4u8) // NW terracotta cottage
+    add_house(mut tris,  1.28,  1.18, 1.08, 0.74, 0.66, 0.42, 5u8) // NE tall slate townhouse
+    add_house(mut tris, -1.22, -1.24, 0.88, 0.82, 0.48, 0.36, 4u8) // SW cozy cottage
+    add_house(mut tris,  1.26, -1.22, 0.98, 0.84, 0.56, 0.40, 4u8) // SE family house
+
+    // 8 pine trees framing parks & corners
+    add_pine_tree(mut tris, -2.02,  1.95, 1.10)
+    add_pine_tree(mut tris, -1.85,  0.65, 0.85)
+    add_pine_tree(mut tris,  2.05,  1.92, 1.00)
+    add_pine_tree(mut tris,  0.65,  1.95, 0.92)
+    add_pine_tree(mut tris, -2.00, -1.96, 1.05)
+    add_pine_tree(mut tris, -0.62, -1.95, 0.88)
+    add_pine_tree(mut tris,  2.04, -1.90, 1.12)
+    add_pine_tree(mut tris,  1.95, -0.62, 0.82)
+
+    // 4 warm streetlamps around the central plaza
+    add_lamp(mut tris, -0.62,  0.62)
+    add_lamp(mut tris,  0.62,  0.62)
+    add_lamp(mut tris, -0.62, -0.62)
+    add_lamp(mut tris,  0.62, -0.62)
+
+    tris
+}
+
+pub fn export_village_mtl() -> str {
+    "# strata Village PBR Material Library\n\nnewmtl meadow_grass\nKd 0.30 0.56 0.24\nPr 0.90\n\nnewmtl earth_skirt\nKd 0.34 0.24 0.16\nPr 0.95\n\nnewmtl stone_road\nKd 0.62 0.60 0.56\nPr 0.82\n\nnewmtl plaster_wall\nKd 0.90 0.85 0.76\nPr 0.80\n\nnewmtl terracotta_roof\nKd 0.74 0.30 0.20\nPr 0.72\n\nnewmtl slate_roof\nKd 0.24 0.30 0.38\nPr 0.65\n\nnewmtl wood_trim\nKd 0.36 0.22 0.12\nPr 0.78\n\nnewmtl pine_foliage\nKd 0.14 0.38 0.20\nPr 0.88\n\nnewmtl fountain_water\nKd 0.20 0.58 0.78\nPr 0.15\n\nnewmtl warm_window\nKd 0.98 0.80 0.38\nKe 0.60 0.45 0.15\n\nnewmtl stone_plinth\nKd 0.46 0.45 0.44\nPr 0.85\n"
+}
+
+pub fn export_village_obj() -> str {
+    let tris = build_village()
+    let b = std.bytes.Bytes.new()
+    b.push_str("# strata 3D Village Map (pure Blood)\nmtllib village.mtl\no strata_village\n")
+    let i: u64 = 0u64
+    while i < tris.len() {
+        let t = tris[i]
+        b.push_str("v ${t.ax} ${t.ay} ${t.az}\n")
+        b.push_str("v ${t.bx} ${t.by} ${t.bz}\n")
+        b.push_str("v ${t.cx} ${t.cy} ${t.cz}\n")
+        i = i + 1u64
+    }
+    let last_mat: u8 = 255u8
+    let j: u64 = 0u64
+    while j < tris.len() {
+        let t = tris[j]
+        if t.mat_id != last_mat {
+            last_mat = t.mat_id
+            b.push_str("usemtl ${mat_name(t.mat_id)}\n")
+        }
+        let v0 = j * 3u64 + 1u64
+        b.push_str("f $v0 ${v0 + 1u64} ${v0 + 2u64}\n")
+        j = j + 1u64
+    }
+    b.to_str() ?? ""
+}
+
+fn fast_sqrt_v(x: f64) -> f64 {
+    if x <= 0.0000000000000001 { return 0.0 }
+    let g = if x > 1.0 { x * 0.5 } else { 1.0 }
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g = 0.5 * (g + x / g)
+    g
+}
+
+// Render the complete 3D village map from an elevated 3/4 isometric camera angle to PNG bytes.
+pub fn render_village_png(width: u64, height: u64) -> Vec<u8> {
+    let tris = build_village()
+    let hx_f = width.to_f64() * 0.5
+    let hy_f = height.to_f64() * 0.5
+    let scale = (if width < height { width } else { height }).to_f64() * 0.145
+
+    // Soft sky-blue studio backdrop gradient
+    let rgb = Vec.new<u8>()
+    let zbuf = Vec.new<f64>()
+    let y: u64 = 0u64
+    while y < height {
+        let t = y.to_f64() / height.to_f64()
+        let br = (212.0 + 30.0 * t).to_u64().to_u8()
+        let bg = (224.0 + 22.0 * t).to_u64().to_u8()
+        let bb = (238.0 + 12.0 * t).to_u64().to_u8()
+        let x: u64 = 0u64
+        while x < width {
+            rgb.push(br); rgb.push(bg); rgb.push(bb)
+            zbuf.push(0.0 - 9999.0)
+            x = x + 1u64
+        }
+        y = y + 1u64
+    }
+
+    // Elevated isometric camera: yaw = 38 deg around Z, pitch = 32 deg downward
+    let yaw = 0.66
+    let cy = strata.math.fast_cos(yaw); let sy = strata.math.fast_sin(yaw)
+    let pitch = 0.56
+    let cp = strata.math.fast_cos(pitch); let sp = strata.math.fast_sin(pitch)
+
+    let lx = 0.0 - 0.55; let ly = 0.0 - 0.45; let lz = 0.70
+
+    let ti: u64 = 0u64
+    while ti < tris.len() {
+        let t = tris[ti]
+        // Compute flat face normal
+        let e1x = t.bx - t.ax; let e1y = t.by - t.ay; let e1z = t.bz - t.az
+        let e2x = t.cx - t.ax; let e2y = t.cy - t.ay; let e2z = t.cz - t.az
+        let fnx = e1y * e2z - e1z * e2y
+        let fny = e1z * e2x - e1x * e2z
+        let fnz = e1x * e2y - e1y * e2x
+        let nlen = fast_sqrt_v(fnx * fnx + fny * fny + fnz * fnz)
+        if nlen > 0.0000001 {
+            let nx = fnx / nlen; let ny = fny / nlen; let nz = fnz / nlen
+            // Rotate all 3 vertices by yaw around Z, then pitch around X
+            let ax1 = t.ax * cy - t.ay * sy; let ay1 = t.ax * sy + t.ay * cy; let az1 = t.az
+            let bx1 = t.bx * cy - t.by * sy; let by1 = t.bx * sy + t.by * cy; let bz1 = t.bz
+            let cx1 = t.cx * cy - t.cy * sy; let cy1 = t.cx * sy + t.cy * cy; let cz1 = t.cz
+
+            let sx0 = hx_f + ax1 * scale; let sy0 = hy_f + 30.0 - (az1 * cp + ay1 * sp) * scale; let d0 = az1 * sp - ay1 * cp
+            let sx1 = hx_f + bx1 * scale; let sy1 = hy_f + 30.0 - (bz1 * cp + by1 * sp) * scale; let d1 = bz1 * sp - by1 * cp
+            let sx2 = hx_f + cx1 * scale; let sy2 = hy_f + 30.0 - (cz1 * cp + cy1 * sp) * scale; let d2 = cz1 * sp - cy1 * cp
+
+            let area = (sx1 - sx0) * (sy2 - sy0) - (sy1 - sy0) * (sx2 - sx0)
+            if area < -0.00001 || area > 0.00001 {
+                let inv_area = 1.0 / area
+                let mat = mat_render(t.mat_id)
+                let ndl = nx * lx + ny * ly + nz * lz
+                let diff = if ndl > 0.0 { ndl } else { 0.0 }
+                let amb = 0.34 + 0.14 * (0.5 + 0.5 * nz)
+                let lit = amb + diff * 0.90
+                let rr = mat.r * lit; let gg = mat.g * lit; let bb = mat.b * lit
+                let r_u8 = strata.render.aces_u8(rr)
+                let g_u8 = strata.render.aces_u8(gg)
+                let b_u8 = strata.render.aces_u8(bb)
+
+                let minx = sx0; if sx1 < minx { minx = sx1 }; if sx2 < minx { minx = sx2 }
+                let maxx = sx0; if sx1 > maxx { maxx = sx1 }; if sx2 > maxx { maxx = sx2 }
+                let miny = sy0; if sy1 < miny { miny = sy1 }; if sy2 < miny { miny = sy2 }
+                let maxy = sy0; if sy1 > maxy { maxy = sy1 }; if sy2 > maxy { maxy = sy2 }
+
+                let xs = if minx <= 0.0 { 0u64 } else { minx.to_u64() }
+                let ys = if miny <= 0.0 { 0u64 } else { miny.to_u64() }
+                let xe = if maxx >= (width - 1u64).to_f64() { width - 1u64 } else { maxx.to_u64() + 1u64 }
+                let ye = if maxy >= (height - 1u64).to_f64() { height - 1u64 } else { maxy.to_u64() + 1u64 }
+
+                let py = ys
+                while py <= ye {
+                    let fy = py.to_f64() + 0.5
+                    let px = xs
+                    while px <= xe {
+                        let fx = px.to_f64() + 0.5
+                        let w0 = ((sx1 - fx) * (sy2 - fy) - (sy1 - fy) * (sx2 - fx)) * inv_area
+                        let w1 = ((sx2 - fx) * (sy0 - fy) - (sy2 - fy) * (sx0 - fx)) * inv_area
+                        let w2 = 1.0 - w0 - w1
+                        if w0 >= 0.0 && w1 >= 0.0 && w2 >= 0.0 {
+                            let depth = w0 * d0 + w1 * d1 + w2 * d2
+                            let idx = py * width + px
+                            if depth > zbuf[idx] {
+                                zbuf[idx] = depth
+                                let p3 = idx * 3u64
+                                rgb[p3] = r_u8
+                                rgb[p3 + 1u64] = g_u8
+                                rgb[p3 + 2u64] = b_u8
+                            }
+                        }
+                        px = px + 1u64
+                    }
+                    py = py + 1u64
+                }
+            }
+        }
+        ti = ti + 1u64
+    }
+
+    strata.render.encode_png_rgb(width, height, rgb)
+}
+
+test "village builds rich multi-material scene" {
+    let tris = build_village()
+    assert tris.len() > 500u64
+    let obj = export_village_obj()
+    assert obj.contains("o strata_village")
+    assert obj.contains("usemtl terracotta_roof")
+    assert obj.contains("usemtl pine_foliage")
+    assert obj.contains("usemtl fountain_water")
+}

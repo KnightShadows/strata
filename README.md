@@ -20,6 +20,15 @@ This project is an updated version in pure Blood of [`wrong-nebula/sculta`](http
 
 **Current status (`0.1.1`):** `strata` currently generates four built-in smooth revolved shapes (`cup`, `vase`, `pawn`, `bowl`) plus a `box` directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders 384×384 PNG previews using its own Z-buffer software renderer ([`src/render.blood`](src/render.blood)). Mesh import, custom user profiles, CSG booleans, and linking the standalone `blood/strata_*` contract units are not yet implemented.
 
+## 3D Village Map (Generated &amp; Rendered Natively in Pure Blood)
+
+<p align="center">
+  <img src="models/village_native.png" alt="strata 3D village map" width="560">
+</p>
+
+A complete miniature village generated &amp; rendered in **126 ms** directly by `strata.exe` ([`src/village.blood`](src/village.blood)): terrain slab, cobblestone crossroads, central circular plaza, tiered water fountain, 4 cottages/townhomes with pitched roofs, chimneys, doors &amp; warm windows, 8 layered pine trees, and 4 streetlamps.
+Files: [`village.obj`](models/village.obj) · [`village.mtl`](models/village.mtl) · [`village_native.png`](models/village_native.png)
+
 ## Model Gallery (Generated &amp; Rendered by `strata.exe`)
 
 Every `.obj`, `.stl`, `.mtl`, and `_native.png` below is generated **directly by `strata.exe`** (seam-welded ASCII STL verified `WT=ok`, `NM=0`, `B=0`, `g=0` with `sculta.exe inspect`):

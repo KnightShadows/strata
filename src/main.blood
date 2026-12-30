@@ -41,6 +41,8 @@ pub fn dispatch_result(input: str) -> CmdResult {
     if t.is_empty() || t == "help" { return ok_res(help_text()) }
     if t == "version" { return ok_res("strata $VERSION (pure Blood)\n") }
     if t == "mtl" { return ok_res(strata.export.export_materials_mtl()) }
+    if t == "village_mtl" { return ok_res(strata.village.export_village_mtl()) }
+    if t == "village_obj" || t == "village" { return ok_res(strata.village.export_village_obj()) }
     if t == "box" || t == "box_obj" { return ok_res(strata.export.export_box_obj(4.0, 2.0, 0.4)) }
     if t == "box_stl" { return ok_res(strata.export.export_box_stl(4.0, 2.0, 0.4)) }
 
@@ -136,6 +138,12 @@ fn handle_render_cmd(input: str) -> Option<u8> needs { std.sys.Stdio } {
         return .Some(write_render(strata.primitives.pawn_profile(), strata.render.mat_brushed_brass(), segs, 0.0, 1.13))
     }
     if input == "render_bowl" { return .Some(write_render(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), 72u64, 0.0, 0.065)) }
+    if input == "render_village" {
+        let png = strata.village.render_village_png(640u64, 480u64)
+        let pb = std.bytes.Bytes.from_vec(move png)
+        let ok = try { std.sys.Stdio.write_out(pb.view_of())?; true } catch { std.sys.IoError { .. } => false }
+        return .Some(if ok { 0u8 } else { 1u8 })
+    }
     if input.starts_with("render_bowl ") {
         let segs = try { parse_segs_strict(input[12..input.len()])? } catch { ArgError { message: m } => return .Some(write_err_and_fail(m)) }
         return .Some(write_render(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), segs, 0.0, 0.065))
