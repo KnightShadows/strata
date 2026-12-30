@@ -26,8 +26,8 @@ This project is an updated version in pure Blood of [`wrong-nebula/sculta`](http
   <img src="models/city_native.png" alt="strata realistic 3D game city map" width="680">
 </p>
 
-A complete **3×3 block, 25-building** modern downtown game map (`V=8526, F=12960`, `WT=ok, NM=0, B=0`) generated &amp; rendered natively at **`1200×800` in `39.13 ms` median** (`33.39 ms` min; `29.68 ms` excluding `9.46 ms` process startup) by `strata.exe` ([`src/city.blood`](src/city.blood)): 4 intersecting multi-lane asphalt avenues with zebra crosswalks &amp; dashed lane markings, 9 raised concrete sidewalk blocks, glass curtain-wall skyscrapers with spires &amp; rooftop mechanicals, 2 helipad towers, brick &amp; limestone mid-rises, a central city park with monument &amp; 6 trees, 12 street cars, and 16 streetlights.
-Files: [`city.obj`](models/city.obj) · [`city.mtl`](models/city.mtl) · [`city_native.png`](models/city_native.png) (`280 KB`)
+A complete **3×3 block, 221-object** modern downtown game map (`V=13973, F=21836`, `NM=0, B=0`) generated &amp; rendered natively at **`1200×800` in `36.83 ms` median** (`34.70 ms` min) by `strata.exe` ([`src/city.blood`](src/city.blood)): **32 buildings** (25 skyscrapers, helipad towers &amp; mid-rises + 7 street kiosks), **24 vehicles**, **48 trees**, **32 streetlights**, **16 traffic signals**, **36 safety bollards**, **16 park/plaza benches**, and **17 rooftop water towers &amp; central park monument**.
+Files: [`city.obj`](models/city.obj) · [`city.mtl`](models/city.mtl) · [`city_native.png`](models/city_native.png) (`305 KB`)
 
 ## Benchmark (`strata` vs `sculta`)
 
