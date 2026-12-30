@@ -1,0 +1,136 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            bin: strata
+            archive: strata-linux-x86_64.tar.gz
+          - os: macos-latest
+            target: macos-arm64
+            bin: strata
+            archive: strata-macos-arm64.tar.gz
+          - os: windows-latest
+            target: windows-x86_64
+            bin: strata.exe
+            archive: strata-windows-x86_64.zip
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system linker dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+
+      - name: Install Blood toolchain (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          sh install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Install Blood toolchain (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "install.ps1"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile $installer
+          pwsh -NoProfile -ExecutionPolicy Bypass -File $installer -NoPathUpdate
+          $bloodBin = Join-Path $env:LOCALAPPDATA "Programs\Blood\bin"
+          if (-not (Test-Path (Join-Path $bloodBin "blood.exe"))) {
+            throw "blood.exe was not found at $bloodBin after installation"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $bloodBin -Encoding utf8
+
+      - name: Verify toolchain
+        run: blood --version
+
+      - name: Typecheck & ownership check
+        run: blood check
+
+      - name: Run unit tests
+        run: blood test
+
+      - name: Build release binary
+        shell: bash
+        run: |
+          mkdir -p bin
+          blood build --release -o bin/${{ matrix.bin }}
+
+      - name: Smoke test binary (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          echo "version" | ./bin/${{ matrix.bin }}
+          echo "cup 24" | ./bin/${{ matrix.bin }} | head -n 5
+
+      - name: Smoke test binary (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "version" | .\bin\${{ matrix.bin }}
+          "cup 24" | .\bin\${{ matrix.bin }} | Select-Object -First 5
+
+      - name: Package release archive (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist
+          tar -czf "dist/${{ matrix.archive }}" -C bin "${{ matrix.bin }}" -C .. README.md LICENSE LICENSE-3RD-PARTY models/strata.mtl
+
+      - name: Package release archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "bin\${{ matrix.bin }}", "README.md", "LICENSE", "LICENSE-3RD-PARTY", "models\strata.mtl" -DestinationPath "dist\${{ matrix.archive }}" -Force
+
+      - name: Upload release archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/${{ matrix.archive }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Download all release archives
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: dist
+        run: sha256sum strata-* > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/strata-*
+            dist/SHA256SUMS.txt
+          generate_release_notes: true
