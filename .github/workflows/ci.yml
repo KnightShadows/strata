@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system linker dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+
+      - name: Install Blood toolchain (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          sh install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Install Blood toolchain (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "install.ps1"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile $installer
+          pwsh -NoProfile -ExecutionPolicy Bypass -File $installer -NoPathUpdate
+          $bloodBin = Join-Path $env:LOCALAPPDATA "Programs\Blood\bin"
+          if (-not (Test-Path (Join-Path $bloodBin "blood.exe"))) {
+            throw "blood.exe was not found at $bloodBin after installation"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $bloodBin -Encoding utf8
+
+      - name: Check, test, and build strata
+        shell: bash
+        run: |
+          blood --version
+          blood check
+          blood test
+          blood build --release -o strata
+
+      - name: Smoke test valid and invalid commands
+        shell: bash
+        run: |
+          echo "version" | ./strata
+          echo "cup_stl 16" | ./strata | head -n 1 | grep -q "^solid strata_cup"
+          if echo "bogus_cmd" | ./strata > /dev/null; then
+            echo "ERROR: bogus_cmd exited 0"
+            exit 1
+          fi
+          if echo "cup abc" | ./strata > /dev/null; then
+            echo "ERROR: cup abc exited 0"
+            exit 1
+          fi
+          if echo "cup 9999" | ./strata > /dev/null; then
+            echo "ERROR: cup 9999 exited 0"
+            exit 1
+          fi

@@ -179,6 +179,98 @@ pub fn export_bowl_obj(segs: u64) -> str {
     export_revolve_obj_smooth("strata_bowl", "slate_stoneware", strata.primitives.bowl_profile(), 0.0, 0.065, segs, 2u64)
 }
 
+fn push_tri_stl_auto(mut b: std.bytes.Bytes, a: strata.math.Vec3, p1: strata.math.Vec3, p2: strata.math.Vec3) {
+    let e1 = strata.math.vec3_sub(p1, a)
+    let e2 = strata.math.vec3_sub(p2, a)
+    let n = strata.math.vec3_cross(e1, e2)
+    let len = fast_sqrt(strata.math.vec3_dot(n, n))
+    let nx = if len > 0.0000000001 { n.x / len } else { 0.0 }
+    let ny = if len > 0.0000000001 { n.y / len } else { 0.0 }
+    let nz = if len > 0.0000000001 { n.z / len } else { 1.0 }
+    push_tri_stl(mut b, nx, ny, nz, a, p1, p2)
+}
+
+// Pure-Blood watertight ASCII STL writer for any revolved profile (zero external tools).
+pub fn export_revolve_stl(name: str, raw_profile: Vec<strata.primitives.ProfilePt>, pole_bottom_z: f64, pole_top_z: f64, segs: u64, smooth_passes: u64) -> str {
+    let profile = strata.primitives.smooth_profile(raw_profile, smooth_passes)
+    let n_prof = profile.len()
+    let b = std.bytes.Bytes.new()
+    b.push_str("solid $name\n")
+
+    let pole_bot = strata.math.vec3_new(0.0, 0.0, pole_bottom_z)
+    let pole_top = strata.math.vec3_new(0.0, 0.0, pole_top_z)
+
+    let dtheta = strata.math.TWO_PI / segs.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let cx = 1.0
+    let sy = 0.0
+
+    let si: u64 = 0u64
+    while si < segs {
+        let ncx = cx * cd - sy * sd
+        let nsy = sy * cd + cx * sd
+        if (si & 31u64) == 31u64 {
+            let sc = strata.math.renorm_unit_pair_scale(ncx, nsy)
+            ncx = ncx * sc
+            nsy = nsy * sc
+        }
+        // Snap final seam edge exactly to (1.0, 0.0) so ASCII STL vertices weld watertight.
+        if si + 1u64 == segs {
+            ncx = 1.0
+            nsy = 0.0
+        }
+        // Bottom outer cap fan (pole_bot, next, cur) -> outward normal -Z
+        let b0 = profile[0]
+        let pb_i = strata.math.vec3_new(b0.r * cx, b0.r * sy, b0.z)
+        let pb_j = strata.math.vec3_new(b0.r * ncx, b0.r * nsy, b0.z)
+        push_tri_stl_auto(mut b, pole_bot, pb_j, pb_i)
+
+        // Wall quad strips split into 2 outward-wound triangles
+        let pi: u64 = 0u64
+        while pi + 1u64 < n_prof {
+            let p0 = profile[pi]
+            let p1 = profile[pi + 1u64]
+            let v00 = strata.math.vec3_new(p0.r * cx,  p0.r * sy,  p0.z)
+            let v10 = strata.math.vec3_new(p0.r * ncx, p0.r * nsy, p0.z)
+            let v11 = strata.math.vec3_new(p1.r * ncx, p1.r * nsy, p1.z)
+            let v01 = strata.math.vec3_new(p1.r * cx,  p1.r * sy,  p1.z)
+            push_tri_stl_auto(mut b, v00, v10, v11)
+            push_tri_stl_auto(mut b, v00, v11, v01)
+            pi = pi + 1u64
+        }
+
+        // Inner floor/top cap fan (pole_top, cur, next) -> outward normal +Z
+        let last = profile[n_prof - 1u64]
+        let pt_i = strata.math.vec3_new(last.r * cx, last.r * sy, last.z)
+        let pt_j = strata.math.vec3_new(last.r * ncx, last.r * nsy, last.z)
+        push_tri_stl_auto(mut b, pole_top, pt_i, pt_j)
+
+        cx = ncx
+        sy = nsy
+        si = si + 1u64
+    }
+
+    b.push_str("endsolid $name\n")
+    b.to_str() ?? ""
+}
+
+pub fn export_cup_stl(segs: u64) -> str {
+    export_revolve_stl("strata_cup", strata.primitives.default_cup_profile(), 0.0, 0.08, segs, 2u64)
+}
+
+pub fn export_vase_stl(segs: u64) -> str {
+    export_revolve_stl("strata_vase", strata.primitives.vase_profile(), 0.0, 0.10, segs, 2u64)
+}
+
+pub fn export_pawn_stl(segs: u64) -> str {
+    export_revolve_stl("strata_pawn", strata.primitives.pawn_profile(), 0.0, 1.13, segs, 2u64)
+}
+
+pub fn export_bowl_stl(segs: u64) -> str {
+    export_revolve_stl("strata_bowl", strata.primitives.bowl_profile(), 0.0, 0.065, segs, 2u64)
+}
+
 test "unified export emits smooth normals and PBR materials" {
     let obj = export_box_obj(4.0, 2.0, 0.4)
     assert obj.contains("v -2.0 -1.0 -0.2")
@@ -195,4 +287,6 @@ test "unified export emits smooth normals and PBR materials" {
     assert pawn.contains("o strata_pawn\n") && pawn.contains("brushed_brass")
     let bowl = export_bowl_obj(24u64)
     assert bowl.contains("o strata_bowl\n") && bowl.contains("slate_stoneware")
+    let cup_stl = export_cup_stl(16u64)
+    assert cup_stl.starts_with("solid strata_cup\n") && cup_stl.contains("endsolid strata_cup\n")
 }

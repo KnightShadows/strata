@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="assets/logo.png" alt="strata — 3D engine in pure Blood" width="200">
+  <img src="assets/logo.png" alt="strata — pure Blood 3D shape generator" width="200">
 </p>
 
 <p align="center">
-  <b>Fast, Zero-Dependency Headless 3D Modeling &amp; CAD Engine in Pure Blood</b>
+  <b>Zero-Dependency Procedural 3D Shape Generator &amp; Software Renderer in Pure Blood</b>
 </p>
 
 <p align="center">
+  <a href="https://github.com/KnightShadows/strata/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/KnightShadows/strata/ci.yml?branch=main&label=CI&style=flat&colorA=111111&colorB=c41224" alt="CI"></a>
   <a href="https://github.com/KnightShadows/strata/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/KnightShadows/strata/release.yml?branch=main&label=Release&style=flat&colorA=111111&colorB=c41224" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-c41224?style=flat&colorA=111111&colorB=c41224" alt="License: Apache-2.0"></a>
   <a href="https://blood-lang.org/"><img src="https://img.shields.io/badge/Blood-0.0.25%2B-c41224?style=flat&colorA=111111&colorB=c41224" alt="Blood 0.0.25+"></a>
-  <a href="docs/PORTING.md"><img src="https://img.shields.io/badge/BloodPort-30%2F30%20Gated-c41224?style=flat&colorA=111111&colorB=c41224" alt="BloodPort 30/30 Gated"></a>
   <a href="https://github.com/KnightShadows/strata/releases"><img src="https://img.shields.io/badge/Platforms-Linux%20%7C%20macOS%20%7C%20Windows-c41224?style=flat&colorA=111111&colorB=c41224" alt="Platforms: Linux | macOS | Windows"></a>
 </p>
 
@@ -18,11 +18,11 @@
 
 This project is an updated version in pure Blood of [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta).
 
-A fast, zero-dependency headless 3D modeling & CAD engine written in pure [Blood](https://blood-lang.org/), ported and verified unit-by-unit with [KnightShadows/BloodPort](https://github.com/KnightShadows/BloodPort).
+**Current status (`0.1.1`):** `strata` currently generates four built-in smooth revolved shapes (`cup`, `vase`, `pawn`, `bowl`) plus a `box` directly from pure [Blood](https://blood-lang.org/) with zero external dependencies, exports watertight OBJ / ASCII STL / PBR `.mtl`, and renders 384×384 PNG previews using its own Z-buffer software renderer ([`src/render.blood`](src/render.blood)). Mesh import, custom user profiles, CSG booleans, and linking the standalone `blood/strata_*` contract units are not yet implemented.
 
-## Model Gallery (Rendered Natively in Pure Blood!)
+## Model Gallery (Generated &amp; Rendered by `strata.exe`)
 
-Every image below is rendered **directly by `strata.exe`** using its built-in pure-Blood Z-buffer software renderer ([`src/render.blood`](src/render.blood)) — Blinn-Phong + rim studio lighting, ACES filmic tone mapping, Chaikin smooth curves, analytical per-vertex normals, and a zero-dependency PNG encoder. **Zero external libraries, zero GPU, zero oracle.**
+Every `.obj`, `.stl`, `.mtl`, and `_native.png` below is generated **directly by `strata.exe`** (seam-welded ASCII STL verified `WT=ok`, `NM=0`, `B=0`, `g=0` with `sculta.exe inspect`):
 
 | Cup (`glazed_porcelain`) | Vase (`matte_terracotta`) |
 | :---: | :---: |
@@ -34,7 +34,7 @@ Every image below is rendered **directly by `strata.exe`** using its built-in pu
 | ![strata pawn native render](models/pawn_native.png) | ![strata bowl native render](models/bowl_native.png) |
 | `V=6146 F=6240 WT=ok vol=0.103` · [`pawn.obj`](models/pawn.obj) · [`pawn.stl`](models/pawn.stl) | `V=4994 F=5088 WT=ok vol=0.088` · [`bowl.obj`](models/bowl.obj) · [`bowl.stl`](models/bowl.stl) |
 
-## Quick Start (Unified `strata` Package)
+## Quick Start
 
 ```powershell
 # Windows: ensure LLVM clang + ld.lld precede MSYS2
@@ -44,41 +44,25 @@ blood check
 blood test
 blood build --release -o strata.exe
 
-# Export smooth PBR models + material library
-"mtl"      | .\strata.exe > strata.mtl
-"cup 96"   | .\strata.exe > cup.obj
-"vase 96"  | .\strata.exe > vase.obj
-"pawn 96"  | .\strata.exe > pawn.obj
-"bowl 96"  | .\strata.exe > bowl.obj
-
-# Render 384x384 PBR PNGs natively in pure Blood (~100 ms each)
+# Use cmd /c (avoid PowerShell 5.1 `>`, which writes UTF-16)
+cmd /c "echo mtl         | strata.exe > strata.mtl"
+cmd /c "echo cup 96      | strata.exe > cup.obj"
+cmd /c "echo cup_stl 96  | strata.exe > cup.stl"
+cmd /c "echo vase_stl 96 | strata.exe > vase.stl"
+cmd /c "echo pawn_stl 96 | strata.exe > pawn.stl"
+cmd /c "echo bowl_stl 96 | strata.exe > bowl.stl"
 cmd /c "echo render_cup  | strata.exe > cup.png"
-cmd /c "echo render_vase | strata.exe > vase.png"
-cmd /c "echo render_pawn | strata.exe > pawn.png"
-cmd /c "echo render_bowl | strata.exe > bowl.png"
 ```
 
-## Benchmark — Revolved 3D Models (Native Pure Blood vs Rust Oracle)
-
-Measured on Windows:
-
-| Metric | Rust `sculta.exe` (full CLI) | Blood `strata.exe` (unified) |
-| --- | ---: | ---: |
-| Binary size | 8,776,192 B (~8.37 MB) | **235,520 B (~230 KB)** |
-| OBJ-only wall time (`cup 48`) | 302.22 ms | **19.19 ms** |
-| Native PNG render wall time (`384×384`, `72` segs) | 311.24 ms (`6.99 ms` kernel eval) | **99.51–100.81 ms** *(vase/pawn/bowl)* |
-| Watertight / Manifold | `WT=ok`, `NM=0`, `B=0` | `WT=ok`, `NM=0`, `B=0` |
-| External dependencies | `serde`, `serde_json`, `smallvec`, `thiserror` | **0 (pure Blood)** |
-
-> **Honest scope note:** `sculta.exe` includes the full Sculta-Pipe parser, CSG boolean kernel, and 20-format I/O stack. `strata.exe` currently unifies `strata.math`, `strata.primitives` (Chaikin subdivision + Newton-stabilized trig), `strata.export` (smooth `vn` normals + PBR `.mtl`), and `strata.render` (pure-Blood Z-buffer PBR software renderer + PNG encoder).
+Valid segment counts for `cup`, `vase`, `pawn`, `bowl` (and `*_stl`) are integers in `8..=512`. Unknown commands, non-numeric segment counts, and out-of-range counts return an error message and exit with status `1`.
 
 ## Layout
 
 - `package.blood` + `src/` — Unified pure-Blood `strata` package (`math.blood`, `primitives.blood`, `export.blood`, `render.blood`, `main.blood`)
-- `blood/strata_*` — 30 `BloodPort`-managed pure Blood units (`package.blood`, `src/port.blood`, `cases/cases.jsonl`, `REPORT.md`, `dist/SHA256SUMS`)
-- `blood/audit.jsonl` — Append-only `BloodPort` audit trail
-- `models/` — Generated watertight `.obj`, `.stl`, `.mtl`, and native pure-Blood `.png` renders (`cup`, `vase`, `pawn`, `bowl`)
-- `docs/PORTING.md` — Complete 30-unit verification matrix
+- `models/` — Native `strata.exe`-generated `.obj`, `.stl` (`solid strata_*`), `.mtl`, and `.png` renders (`cup`, `vase`, `pawn`, `bowl`)
+- `blood/strata_*` — 30 standalone `BloodPort` scaffolding/contract units (not yet linked into `src/`; currently use seed cases awaiting real oracle differential recording)
+- `docs/PORTING.md` — Porting status matrix
+- `.github/workflows/ci.yml` & `release.yml` — Push/PR verification and multi-platform release workflows
 
 ## License
 

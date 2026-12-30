@@ -1,37 +1,124 @@
 // Unified strata CLI entrypoint (pure Blood).
 namespace strata
 
-pub const VERSION: str = "0.2.0"
+pub const VERSION: str = "0.1.1"
+pub const MIN_SEGS: u64 = 8u64
+pub const MAX_SEGS: u64 = 512u64
 
-fn parse_segs(s: str, default_segs: u64) -> u64 {
+pub struct ArgError {
+    pub message: str,
+}
+
+pub struct CmdResult {
+    pub ok: bool,
+    pub output: str,
+}
+
+fn parse_segs_strict(s: str) -> u64 fails { ArgError } {
     let trimmed = s.trim()
-    if trimmed.is_empty() { return default_segs }
-    try { std.num.parse_u64(trimmed)? } catch {
-        std.Malformed { .. } => default_segs,
-        std.Overflow { .. } => default_segs,
+    if trimmed.is_empty() {
+        fail ArgError { message: "missing segment count (expected integer in $MIN_SEGS..=$MAX_SEGS)" }
     }
+    let n = try { std.num.parse_u64(trimmed)? } catch {
+        std.Malformed { .. } => fail ArgError { message: "invalid segment count '$trimmed' (expected integer in $MIN_SEGS..=$MAX_SEGS)" },
+        std.Overflow { .. } => fail ArgError { message: "segment count overflow '$trimmed' (expected $MIN_SEGS..=$MAX_SEGS)" },
+    }
+    if n < MIN_SEGS || n > MAX_SEGS {
+        fail ArgError { message: "segment count $n out of range (expected $MIN_SEGS..=$MAX_SEGS)" }
+    }
+    n
 }
 
 fn help_text() -> str {
-    "strata $VERSION — pure Blood 3D modeling engine\n\nCommands (stdin):\n  cup [segs]         Emit watertight revolved 3D cup OBJ (default 48)\n  vase [segs]        Emit watertight sculptural vase OBJ (default 64)\n  pawn [segs]        Emit watertight chess pawn OBJ (default 48)\n  bowl [segs]        Emit watertight ceramic bowl OBJ (default 64)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  version            Print version\n  help               Print this help\n"
+    "strata $VERSION — pure Blood procedural 3D shape generator & software renderer\n\nCommands (stdin):\n  cup [segs]         Emit smooth watertight cup OBJ ($MIN_SEGS..=$MAX_SEGS, default 48)\n  vase [segs]        Emit smooth watertight vase OBJ (default 64)\n  pawn [segs]        Emit smooth watertight chess pawn OBJ (default 48)\n  bowl [segs]        Emit smooth watertight ceramic bowl OBJ (default 64)\n  cup_stl [segs]     Emit watertight cup ASCII STL (default 48)\n  vase_stl [segs]    Emit watertight vase ASCII STL (default 64)\n  pawn_stl [segs]    Emit watertight pawn ASCII STL (default 48)\n  bowl_stl [segs]    Emit watertight bowl ASCII STL (default 64)\n  box                Emit watertight 4x2x0.4 box OBJ\n  box_stl            Emit watertight 4x2x0.4 ASCII STL\n  mtl                Emit PBR material library (strata.mtl)\n  render_cup [segs]  Render 384x384 PNG to stdout (default 72)\n  render_vase [segs] Render 384x384 PNG to stdout (default 72)\n  render_pawn [segs] Render 384x384 PNG to stdout (default 72)\n  render_bowl [segs] Render 384x384 PNG to stdout (default 72)\n  version            Print version\n  help               Print this help\n"
+}
+
+fn ok_res(s: str) -> CmdResult { CmdResult { ok: true, output: s.clone() } }
+fn err_res(s: str) -> CmdResult { CmdResult { ok: false, output: "error: $s\n" } }
+
+pub fn dispatch_result(input: str) -> CmdResult {
+    let t = input.trim().lower()
+    if t.is_empty() || t == "help" { return ok_res(help_text()) }
+    if t == "version" { return ok_res("strata $VERSION (pure Blood)\n") }
+    if t == "mtl" { return ok_res(strata.export.export_materials_mtl()) }
+    if t == "box" || t == "box_obj" { return ok_res(strata.export.export_box_obj(4.0, 2.0, 0.4)) }
+    if t == "box_stl" { return ok_res(strata.export.export_box_stl(4.0, 2.0, 0.4)) }
+
+    if t == "cup" || t == "cup_obj" { return ok_res(strata.export.export_cup_obj(48u64)) }
+    if t.starts_with("cup ") {
+        return try { ok_res(strata.export.export_cup_obj(parse_segs_strict(t[4..t.len()])?)) } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+    if t == "vase" { return ok_res(strata.export.export_vase_obj(64u64)) }
+    if t.starts_with("vase ") {
+        return try { ok_res(strata.export.export_vase_obj(parse_segs_strict(t[5..t.len()])?)) } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+    if t == "pawn" { return ok_res(strata.export.export_pawn_obj(48u64)) }
+    if t.starts_with("pawn ") {
+        return try { ok_res(strata.export.export_pawn_obj(parse_segs_strict(t[5..t.len()])?)) } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+    if t == "bowl" { return ok_res(strata.export.export_bowl_obj(64u64)) }
+    if t.starts_with("bowl ") {
+        return try { ok_res(strata.export.export_bowl_obj(parse_segs_strict(t[5..t.len()])?)) } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+
+    if t == "cup_stl" { return ok_res(strata.export.export_cup_stl(48u64)) }
+    if t.starts_with("cup_stl ") {
+        return try { ok_res(strata.export.export_cup_stl(parse_segs_strict(t[8..t.len()])?)) } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+    if t == "vase_stl" { return ok_res(strata.export.export_vase_stl(64u64)) }
+    if t.starts_with("vase_stl ") {
+        return try { ok_res(strata.export.export_vase_stl(parse_segs_strict(t[9..t.len()])?)) } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+    if t == "pawn_stl" { return ok_res(strata.export.export_pawn_stl(48u64)) }
+    if t.starts_with("pawn_stl ") {
+        return try { ok_res(strata.export.export_pawn_stl(parse_segs_strict(t[9..t.len()])?)) } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+    if t == "bowl_stl" { return ok_res(strata.export.export_bowl_stl(64u64)) }
+    if t.starts_with("bowl_stl ") {
+        return try { ok_res(strata.export.export_bowl_stl(parse_segs_strict(t[9..t.len()])?)) } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+
+    err_res("unknown command '$t' (run 'help' for usage)")
 }
 
 pub fn dispatch(input: str) -> str {
-    let t = input.trim().lower()
-    if t.is_empty() || t == "help" { return help_text() }
-    if t == "version" { return "strata $VERSION (pure Blood)\n" }
-    if t == "mtl" { return strata.export.export_materials_mtl() }
-    if t == "box" || t == "box_obj" { return strata.export.export_box_obj(4.0, 2.0, 0.4) }
-    if t == "box_stl" { return strata.export.export_box_stl(4.0, 2.0, 0.4) }
-    if t == "cup" || t == "cup_obj" { return strata.export.export_cup_obj(48u64) }
-    if t.starts_with("cup ") { return strata.export.export_cup_obj(parse_segs(t[4..t.len()], 48u64)) }
-    if t == "vase" { return strata.export.export_vase_obj(64u64) }
-    if t.starts_with("vase ") { return strata.export.export_vase_obj(parse_segs(t[5..t.len()], 64u64)) }
-    if t == "pawn" { return strata.export.export_pawn_obj(48u64) }
-    if t.starts_with("pawn ") { return strata.export.export_pawn_obj(parse_segs(t[5..t.len()], 48u64)) }
-    if t == "bowl" { return strata.export.export_bowl_obj(64u64) }
-    if t.starts_with("bowl ") { return strata.export.export_bowl_obj(parse_segs(t[5..t.len()], 64u64)) }
-    "unknown command '$t' (try: cup, vase, pawn, bowl, box, box_stl, version, help)\n"
+    dispatch_result(input).output
+}
+
+fn write_render(raw_profile: Vec<strata.primitives.ProfilePt>, mat: strata.render.RenderMat, segs: u64) -> u8 needs { std.sys.Stdio } {
+    let png = strata.render.render_revolve_png(raw_profile, mat, 384u64, 384u64, segs)
+    let pb = std.bytes.Bytes.from_vec(move png)
+    let ok = try {
+        std.sys.Stdio.write_out(pb.view_of())?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+    if ok { 0u8 } else { 1u8 }
+}
+
+fn handle_render_cmd(input: str) -> Option<u8> needs { std.sys.Stdio } {
+    if input == "render_cup" { return .Some(write_render(strata.primitives.default_cup_profile(), strata.render.mat_porcelain(), 72u64)) }
+    if input == "render_vase" { return .Some(write_render(strata.primitives.vase_profile(), strata.render.mat_terracotta(), 72u64)) }
+    if input == "render_pawn" { return .Some(write_render(strata.primitives.pawn_profile(), strata.render.mat_brushed_brass(), 72u64)) }
+    if input == "render_bowl" { return .Some(write_render(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), 72u64)) }
+    .None
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio } {
@@ -42,43 +129,34 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
             if n == 0u64 { break }
         }
         let input = (buf.to_str() ?? "").trim().lower()
-        if input == "render_cup" {
-            let png = strata.render.render_revolve_png(strata.primitives.default_cup_profile(), strata.render.mat_porcelain(), 384u64, 384u64, 72u64)
-            let pb = std.bytes.Bytes.from_vec(move png)
-            std.sys.Stdio.write_out(pb.view_of()) ?? ()
-            return 0
+        match handle_render_cmd(input) {
+            .Some(code) => return code,
+            .None => (),
         }
-        if input == "render_vase" {
-            let png = strata.render.render_revolve_png(strata.primitives.vase_profile(), strata.render.mat_terracotta(), 384u64, 384u64, 72u64)
-            let pb = std.bytes.Bytes.from_vec(move png)
-            std.sys.Stdio.write_out(pb.view_of()) ?? ()
-            return 0
+        let res = dispatch_result(input)
+        let ob = std.bytes.of_str(res.output)
+        let write_ok = try {
+            std.sys.Stdio.write_out(ob.view_of())?
+            true
+        } catch {
+            std.sys.IoError { .. } => false,
         }
-        if input == "render_pawn" {
-            let png = strata.render.render_revolve_png(strata.primitives.pawn_profile(), strata.render.mat_brushed_brass(), 384u64, 384u64, 72u64)
-            let pb = std.bytes.Bytes.from_vec(move png)
-            std.sys.Stdio.write_out(pb.view_of()) ?? ()
-            return 0
-        }
-        if input == "render_bowl" {
-            let png = strata.render.render_revolve_png(strata.primitives.bowl_profile(), strata.render.mat_slate_stoneware(), 384u64, 384u64, 72u64)
-            let pb = std.bytes.Bytes.from_vec(move png)
-            std.sys.Stdio.write_out(pb.view_of()) ?? ()
-            return 0
-        }
-        let out = dispatch(input)
-        let ob = std.bytes.of_str(out)
-        std.sys.Stdio.write_out(ob.view_of()) ?? ()
-        0
+        if !res.ok || !write_ok { return 1u8 }
+        0u8
     }
 }
 
-test "dispatch handles parameterized models and version" {
-    assert dispatch("version").contains("0.2.0")
+test "dispatch handles models, STL, strict errors, and version" {
+    assert dispatch_result("version").ok
+    assert dispatch("version").contains("0.1.1")
     assert dispatch("cup 24").contains("o strata_cup")
+    assert dispatch("cup_stl 16").starts_with("solid strata_cup\n")
     assert dispatch("vase 32").contains("o strata_vase")
     assert dispatch("pawn 32").contains("o strata_pawn")
     assert dispatch("bowl 32").contains("o strata_bowl")
     assert dispatch("box").contains("v -2.0 -1.0 -0.2")
     assert dispatch("box_stl").contains("solid strata_box")
+    assert !dispatch_result("cup abc").ok
+    assert !dispatch_result("cup 9999").ok
+    assert !dispatch_result("bogus_cmd").ok
 }
