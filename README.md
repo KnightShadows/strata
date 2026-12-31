@@ -48,6 +48,8 @@ cmd /c "echo wine_glass 64        | strata.exe > wine_glass.obj"
 cmd /c "echo stl coffee_mug 64    | strata.exe > coffee_mug.stl"
 cmd /c "echo render martini_glass | strata.exe > martini_glass.png"
 cmd /c "echo render_city          | strata.exe > city.png"
+cmd /c "echo units mm             | strata.exe"
+cmd /c "echo revolve 48 0.3,0.0 0.4,0.5 0.25,0.9 | strata.exe > custom.obj"
 ```
 
 Segment counts must be integers in `8..=512`. Invalid commands or out-of-range counts print an error and exit with status `1`.

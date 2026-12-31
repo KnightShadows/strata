@@ -1,0 +1,88 @@
+// Length unit parsing and conversion for strata (um, mm, cm, m, in, ft).
+namespace strata.units
+
+pub enum Unit {
+    Micrometer,
+    Millimeter,
+    Centimeter,
+    Meter,
+    Inch,
+    Foot,
+}
+
+pub struct UnitError {
+    pub message: str,
+}
+
+pub fn parse_unit(s: str) -> Unit fails { UnitError } {
+    let name = s.trim().lower()
+    if name == "um" || name == "micron" || name == "microns" || name == "micrometer" || name == "micrometers" || name == "micrometre" || name == "micrometres" {
+        return .Micrometer
+    }
+    if name == "mm" || name == "millimeter" || name == "millimeters" || name == "millimetre" || name == "millimetres" {
+        return .Millimeter
+    }
+    if name == "cm" || name == "centimeter" || name == "centimeters" || name == "centimetre" || name == "centimetres" {
+        return .Centimeter
+    }
+    if name == "m" || name == "meter" || name == "meters" || name == "metre" || name == "metres" {
+        return .Meter
+    }
+    if name == "in" || name == "inch" || name == "inches" {
+        return .Inch
+    }
+    if name == "ft" || name == "foot" || name == "feet" {
+        return .Foot
+    }
+    fail UnitError { message: "unknown unit '$name' (valid: m, cm, mm, um, in, ft)" }
+}
+
+pub fn meters_per_unit(u: Unit) -> f64 {
+    match u {
+        .Micrometer => 0.000001,
+        .Millimeter => 0.001,
+        .Centimeter => 0.01,
+        .Meter => 1.0,
+        .Inch => 0.0254,
+        .Foot => 0.3048,
+    }
+}
+
+pub fn symbol(u: Unit) -> str {
+    match u {
+        .Micrometer => "um",
+        .Millimeter => "mm",
+        .Centimeter => "cm",
+        .Meter => "m",
+        .Inch => "in",
+        .Foot => "ft",
+    }
+}
+
+pub fn threemf_name(u: Unit) -> str {
+    match u {
+        .Micrometer => "micron",
+        .Millimeter => "millimeter",
+        .Centimeter => "centimeter",
+        .Meter => "meter",
+        .Inch => "inch",
+        .Foot => "foot",
+    }
+}
+
+pub fn format_unit_info(s: str) -> str fails { UnitError } {
+    let u = parse_unit(s)?
+    "unit=${symbol(u)} threemf=${threemf_name(u)} meters_per_unit=${meters_per_unit(u)}\n"
+}
+
+test "unit parsing and conversion" {
+    assert symbol(parse_unit("MM")?) == "mm"
+    assert symbol(parse_unit("metres")?) == "m"
+    assert symbol(parse_unit(" inches ")?) == "in"
+    assert symbol(parse_unit("micron")?) == "um"
+    assert threemf_name(parse_unit("cm")?) == "centimeter"
+    assert threemf_name(parse_unit("ft")?) == "foot"
+    assert meters_per_unit(.Meter) == 1.0
+    assert meters_per_unit(.Inch) == 0.0254
+    assert meters_per_unit(.Foot) == 0.3048
+}

@@ -30,7 +30,7 @@ fn parse_segs_strict(s: str) -> u64 fails { ArgError } {
 }
 
 fn help_text() -> str {
-    "strata $VERSION — pure Blood procedural 3D object library & software renderer\n\nCatalog (220 distinct objects: cups, glasses, bottles, bowls, plates, vases, chess, CAD):\n  list               List all 220 catalog objects (name, category, material)\n  count              Print catalog object count\n  obj <name> [segs]  Emit smooth watertight OBJ for any catalog object (default 48)\n  stl <name> [segs]  Emit watertight ASCII STL for any catalog object (default 48)\n  render <name> [segs] Render 384x384 PNG preview for any catalog object (default 72)\n  <name> [segs]      Shorthand: emit OBJ directly (e.g. 'wine_glass 64')\n\nBuilt-in shortcuts:\n  cup / vase / pawn / bowl [segs]        Emit OBJ\n  cup_stl / vase_stl / pawn_stl / bowl_stl [segs]  Emit ASCII STL\n  box / box_stl      Emit watertight 4x2x0.4 box OBJ / STL\n  mtl                Emit PBR material library (strata.mtl)\n  city / city_mtl    Emit 235-object 3D game city OBJ / MTL\n  render_cup / render_vase / render_pawn / render_bowl [segs]  Render 384x384 PNG\n  render_city        Render 1200x800 game city PNG to stdout\n  version            Print version\n  help               Print this help\n"
+    "strata $VERSION — pure Blood procedural 3D object library & software renderer\n\nCatalog (220 distinct objects: cups, glasses, bottles, bowls, plates, vases, chess, CAD):\n  list               List all 220 catalog objects (name, category, material)\n  count              Print catalog object count\n  obj <name> [segs]  Emit smooth watertight OBJ for any catalog object (default 48)\n  stl <name> [segs]  Emit watertight ASCII STL for any catalog object (default 48)\n  render <name> [segs] Render 384x384 PNG preview for any catalog object (default 72)\n  revolve <segs> <r,z> ...  Emit smooth watertight OBJ from a custom (r, z) profile\n  units <name>       Print unit metadata (um, mm, cm, m, in, ft)\n  <name> [segs]      Shorthand: emit OBJ directly (e.g. 'wine_glass 64')\n\nBuilt-in shortcuts:\n  cup / vase / pawn / bowl [segs]        Emit OBJ\n  cup_stl / vase_stl / pawn_stl / bowl_stl [segs]  Emit ASCII STL\n  box / box_stl      Emit watertight 4x2x0.4 box OBJ / STL\n  mtl                Emit PBR material library (strata.mtl)\n  city / city_mtl    Emit 235-object 3D game city OBJ / MTL\n  render_cup / render_vase / render_pawn / render_bowl [segs]  Render 384x384 PNG\n  render_city        Render 1200x800 game city PNG to stdout\n  version            Print version\n  help               Print this help\n"
 }
 
 fn parse_name_and_segs(arg: str, default_segs: u64) -> (str, u64) fails { ArgError } {
@@ -52,6 +52,64 @@ fn parse_name_and_segs(arg: str, default_segs: u64) -> (str, u64) fails { ArgErr
     (name, segs)
 }
 
+fn parse_f64_strict(s: str) -> f64 fails { ArgError } {
+    let trimmed = s.trim()
+    if trimmed.is_empty() {
+        fail ArgError { message: "empty number in profile point" }
+    }
+    try { std.num.parse_f64(trimmed)? } catch {
+        std.Malformed { .. } => fail ArgError { message: "invalid number '$trimmed' in profile point" },
+    }
+}
+
+fn parse_revolve_cmd(arg: str) -> str fails { ArgError } {
+    let rest = arg.trim()
+    let sp = try {
+        let p = rest.find(" ")?
+        p
+    } catch {
+        std.NotFound { .. } => fail ArgError { message: "usage: revolve <segs> <r1,z1> <r2,z2> <r3,z3> ..." },
+    }
+    let segs = parse_segs_strict(rest[0..sp])?
+    let pts_str = rest[sp + 1u64..rest.len()].trim()
+    let pts = Vec.new<strata.primitives.ProfilePt>()
+    let cur = pts_str
+    while !cur.is_empty() {
+        let next_sp = try {
+            let p = cur.find(" ")?
+            p
+        } catch {
+            std.NotFound { .. } => cur.len(),
+        }
+        let tok = cur[0..next_sp].trim()
+        if !tok.is_empty() {
+            let comma = try {
+                let p = tok.find(",")?
+                p
+            } catch {
+                std.NotFound { .. } => fail ArgError { message: "invalid profile point '$tok' (expected r,z)" },
+            }
+            let r = parse_f64_strict(tok[0..comma])?
+            let z = parse_f64_strict(tok[comma + 1u64..tok.len()])?
+            if r <= 0.0 {
+                fail ArgError { message: "profile radius must be > 0 (got $r in '$tok')" }
+            }
+            pts.push(strata.primitives.ProfilePt { r: r, z: z })
+        }
+        if next_sp >= cur.len() { break }
+        cur = cur[next_sp + 1u64..cur.len()].trim()
+    }
+    if pts.len() < 3u64 {
+        fail ArgError { message: "revolve requires at least 3 profile points (got ${pts.len()})" }
+    }
+    if strata.catalog.profile_has_crossing(pts) {
+        fail ArgError { message: "profile self-intersects (segments cross or radius <= 0)" }
+    }
+    let pbot = pts[0].z
+    let ptop = pts[pts.len() - 1u64].z
+    strata.export.export_revolve_obj_smooth("strata_custom", "glazed_porcelain", pts, pbot, ptop, segs, 2u64)
+}
+
 fn ok_res(s: str) -> CmdResult { CmdResult { ok: true, output: s.clone() } }
 fn err_res(s: str) -> CmdResult { CmdResult { ok: false, output: "error: $s\n" } }
 
@@ -61,6 +119,11 @@ pub fn dispatch_result(input: str) -> CmdResult {
     if t == "version" { return ok_res("strata $VERSION (pure Blood)\n") }
     if t == "list" || t == "catalog" { return ok_res(strata.catalog.list_objects()) }
     if t == "count" { return ok_res("${strata.catalog.count_objects()} parametric objects (with size, shape & material variants #0..#999999)\n") }
+    if t.starts_with("units ") {
+        return try { ok_res(strata.units.format_unit_info(t[6..t.len()])?) } catch {
+            strata.units.UnitError { message: m } => err_res(m),
+        }
+    }
     if t == "mtl" { return ok_res(strata.export.export_materials_mtl()) }
     if t == "city_mtl" { return ok_res(strata.city.export_city_mtl()) }
     if t == "city_obj" || t == "city" { return ok_res(strata.city.export_city_obj()) }
@@ -129,6 +192,11 @@ pub fn dispatch_result(input: str) -> CmdResult {
         return match strata.catalog.export_catalog_stl(name, segs) {
             .Some(s) => ok_res(s),
             .None => err_res("unknown object '$name' (run 'list' to see all 220 objects)"),
+        }
+    }
+    if t.starts_with("revolve ") {
+        return try { ok_res(parse_revolve_cmd(t[8..t.len()])?) } catch {
+            ArgError { message: m } => err_res(m),
         }
     }
 
@@ -258,4 +326,9 @@ test "dispatch handles models, STL, strict errors, and version" {
     assert !dispatch_result("cup abc").ok
     assert !dispatch_result("cup 9999").ok
     assert !dispatch_result("bogus_cmd").ok
+    assert dispatch("units mm").contains("unit=mm threemf=millimeter")
+    assert !dispatch_result("units parsec").ok
+    let custom = dispatch_result("revolve 16 0.3,0.0 0.4,0.5 0.25,0.8")
+    assert custom.ok && custom.output.contains("o strata_custom\n") && custom.output.contains("vn ")
+    assert !dispatch_result("revolve 16 0.2,0.0 0.5,1.0 0.5,0.0 0.2,1.0").ok
 }
