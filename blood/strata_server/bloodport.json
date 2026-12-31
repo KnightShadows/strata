@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_server",
-  "source": "crates/sculta-server/src/main.rs",
-  "effects": "std.sys.Host"
-}

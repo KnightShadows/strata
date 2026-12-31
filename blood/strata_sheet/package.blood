@@ -1,4 +1,0 @@
-Package {
-    name: "strata_sheet"
-    entry: "strata_sheet.main"
-}

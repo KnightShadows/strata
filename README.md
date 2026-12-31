@@ -52,6 +52,8 @@ cmd /c "echo render_city          | strata.exe > city.png"
 
 Segment counts must be integers in `8..=512`. Invalid commands or out-of-range counts print an error and exit with status `1`.
 
+> **Coordinate system:** `.obj` and `.stl` exports use **Z-up** (`z ∈ [0, height]`). In **Y-up** engines like Three.js, rotate `-Math.PI / 2` around X and shift `-box.min.y` to rest on `y = 0` (preserve native scale to keep relative proportions across objects).
+
 ## Catalog (220 Parametric Objects)
 
 Defined in [`src/catalog.blood`](src/catalog.blood) across 8 categories: **drinkware** (40), **bottles** (35), **bowls & cookware** (30), **vases & planters** (25), **lamps & decor** (25), **mechanical / CAD** (25), **chess & toys** (20), and **kitchen tools & knobs** (20).
@@ -96,9 +98,8 @@ Direct process benchmark (7 runs, no shell wrapper) on the earlier 25-building c
 
 ## Layout
 
-- `package.blood`, `src/` — Unified pure-Blood package (`math`, `primitives`, `export`, `catalog`, `city`, `render`, `main`)
+- `package.blood`, `src/` — Unified pure-Blood package (`math`, `units`, `primitives`, `export`, `catalog`, `city`, `render`, `main`)
 - `models/` — Generated `.obj`, `.stl`, `.mtl`, and `.png` showcase files (`models/objects/` holds 235 split city `.obj` files)
-- `blood/strata_*` — 30 standalone `BloodPort` scaffold units (not linked into `src/`)
 - `docs/PORTING.md` — Porting notes
 - `.github/workflows/` — `ci.yml` and `release.yml`
 

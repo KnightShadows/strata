@@ -1,4 +1,0 @@
-Package {
-    name: "strata_fem"
-    entry: "strata_fem.main"
-}

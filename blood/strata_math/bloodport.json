@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_math",
-  "source": "crates/sculta-core/src/math.rs",
-  "effects": "Pure"
-}

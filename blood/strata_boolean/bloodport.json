@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_boolean",
-  "source": "crates/sculta-core/src/boolean.rs",
-  "effects": "Pure"
-}

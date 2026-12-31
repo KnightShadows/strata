@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_primitives",
-  "source": "crates/sculta-core/src/primitives.rs",
-  "effects": "Pure"
-}

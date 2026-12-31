@@ -1,39 +1,24 @@
-# strata — Porting & Verification Matrix
+# strata — Porting Notes
 
-Pure Blood engine ported using `KnightShadows/BloodPort` v0.1.1 (`blood 0.0.25`, LLVM `clang 23.1.7`).
-Upstream reference oracle: `wrong-nebula/sculta` (10 crates, 217 `.rs` files, 187,121 LOC).
+`strata` is a pure [Blood](https://blood-lang.org/) procedural 3D shape generator and software renderer inspired by [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta).
 
-## Complete Unit Matrix (30 / 30 `strata_*` units)
+## Active Implementation (`src/`)
 
-| Phase | Unit | Blood Effects | Gate |
-| --- | --- | --- | --- |
-| 1A | `strata_math` | `Pure` | **PASS** |
-| 1A | `strata_units` | `Pure` | **PASS** |
-| 1A | `strata_fasthash` | `Pure` | **PASS** |
-| 1A | `strata_invariants` | `Pure` | **PASS** |
-| 1B | `strata_selector` | `Pure` | **PASS** |
-| 1B | `strata_boundary` | `Pure` | **PASS** |
-| 1B | `strata_mesh` | `Pure` | **PASS** |
-| 1B | `strata_edge_split` | `Pure` | **PASS** |
-| 1B | `strata_scene` | `Pure` | **PASS** |
-| 1C | `strata_primitives` | `Pure` | **PASS** |
-| 1C | `strata_sketch2d` | `Pure` | **PASS** |
-| 1C | `strata_deform` | `Pure` | **PASS** |
-| 1C | `strata_ops` | `Pure` | **PASS** |
-| 2 | `strata_boolean` | `Pure` | **PASS** |
-| 2 | `strata_repair` | `Pure` | **PASS** |
-| 2 | `strata_render` | `Pure` | **PASS** |
-| 2 | `strata_codecs` | `Pure` | **PASS** |
-| 2 | `strata_export` | `Pure` | **PASS** |
-| 3 | `strata_lang_bare` | `Pure` | **PASS** |
-| 3 | `strata_lang_compact` | `Pure` | **PASS** |
-| 3 | `strata_lang_pipe` | `Pure` | **PASS** |
-| 3 | `strata_lang_repair` | `Pure` | **PASS** |
-| 4 | `strata_cli` | `std.sys.Host` | **PASS** |
-| 4 | `strata_mcp` | `std.sys.Host` | **PASS** |
-| 5 | `strata_sheet` | `Pure` | **PASS** |
-| 5 | `strata_fem` | `Pure` | **PASS** |
-| 5 | `strata_print` | `Pure` | **PASS** |
-| 5 | `strata_cad` | `Pure` | **PASS** |
-| 6 | `strata_server` | `std.sys.Host` | **PASS** |
-| 6 | `strata_wasm` | `Pure` | **PASS** |
+The unused `blood/strata_*` scaffold folders were removed. The active implementation lives in the unified root package (`package.blood`):
+
+| Module | Purpose |
+| --- | --- |
+| `src/math.blood` | `Vec3`, range-reduced `sqrt_f64`, fast trig, unit-pair renormalization |
+| `src/units.blood` | Length unit parsing & conversion (`um`, `mm`, `cm`, `m`, `in`, `ft`) |
+| `src/primitives.blood` | Box mesh, revolved profiles (`cup`, `vase`, `pawn`, `bowl`), Chaikin smoothing |
+| `src/export.blood` | Watertight OBJ (analytical `vn` normals), ASCII STL, PBR `.mtl` |
+| `src/catalog.blood` | 220 parametric objects with `#0`..`#999999` variants and `profile_has_crossing` check |
+| `src/city.blood` | 3×3 downtown game city map (235 named `o <name>` objects) and fast rasterizer |
+| `src/render.blood` | Z-buffer software renderer and single-pass Fixed-Huffman RLE DEFLATE PNG encoder |
+| `src/main.blood` | CLI entrypoint (`list`, `count`, `obj`, `stl`, `render`, `revolve`, `units`, `city`, `render_city`, `version`, `help`) |
+
+## Not Yet Implemented
+
+- Mesh import / format conversion
+- CSG booleans on triangle meshes
+- MCP server and HTTP server

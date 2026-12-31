@@ -1,4 +1,0 @@
-Package {
-    name: "strata_boolean"
-    entry: "strata_boolean.main"
-}

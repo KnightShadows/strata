@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_export",
-  "source": "crates/sculta-core/src/export.rs",
-  "effects": "Pure"
-}

@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_repair",
-  "source": "crates/sculta-core/src/repair.rs",
-  "effects": "Pure"
-}

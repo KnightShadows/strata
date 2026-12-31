@@ -1,4 +1,0 @@
-Package {
-    name: "strata_repair"
-    entry: "strata_repair.main"
-}

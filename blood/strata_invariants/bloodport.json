@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_invariants",
-  "source": "crates/sculta-core/src/invariants.rs",
-  "effects": "Pure"
-}

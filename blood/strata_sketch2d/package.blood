@@ -1,4 +1,0 @@
-Package {
-    name: "strata_sketch2d"
-    entry: "strata_sketch2d.main"
-}

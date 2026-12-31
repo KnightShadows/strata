@@ -1,4 +1,0 @@
-Package {
-    name: "strata_math"
-    entry: "strata_math.main"
-}

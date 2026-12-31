@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_selector",
-  "source": "crates/sculta-core/src/selector.rs",
-  "effects": "Pure"
-}

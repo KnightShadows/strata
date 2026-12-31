@@ -1,4 +1,0 @@
-Package {
-    name: "strata_primitives"
-    entry: "strata_primitives.main"
-}

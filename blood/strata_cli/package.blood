@@ -1,4 +1,0 @@
-Package {
-    name: "strata_cli"
-    entry: "strata_cli.main"
-}

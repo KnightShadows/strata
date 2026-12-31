@@ -1,4 +1,0 @@
-Package {
-    name: "strata_boundary"
-    entry: "strata_boundary.main"
-}

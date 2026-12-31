@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_deform",
-  "source": "crates/sculta-core/src/deform.rs",
-  "effects": "Pure"
-}

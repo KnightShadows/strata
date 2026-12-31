@@ -1,4 +1,0 @@
-Package {
-    name: "strata_lang_compact"
-    entry: "strata_lang_compact.main"
-}

@@ -1,4 +1,0 @@
-Package {
-    name: "strata_export"
-    entry: "strata_export.main"
-}

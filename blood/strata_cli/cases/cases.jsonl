@@ -1,7 +1,0 @@
-{"id":"seed_1","input":"","stdout":"","stderr":"","exit_code":0}
-{"id":"seed_2","input":"\n","stdout":"\n","stderr":"","exit_code":0}
-{"id":"seed_3","input":"hello\n","stdout":"hello\n","stderr":"","exit_code":0}
-{"id":"seed_4","input":"0\n","stdout":"0\n","stderr":"","exit_code":0}
-{"id":"seed_5","input":"-1\n","stdout":"-1\n","stderr":"","exit_code":0}
-{"id":"seed_6","input":"42\n","stdout":"42\n","stderr":"","exit_code":0}
-{"id":"seed_7","input":"   spaces   \n","stdout":"   spaces   \n","stderr":"","exit_code":0}

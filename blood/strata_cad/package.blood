@@ -1,4 +1,0 @@
-Package {
-    name: "strata_cad"
-    entry: "strata_cad.main"
-}

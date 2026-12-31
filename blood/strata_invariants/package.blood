@@ -1,4 +1,0 @@
-Package {
-    name: "strata_invariants"
-    entry: "strata_invariants.main"
-}

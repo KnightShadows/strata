@@ -1,4 +1,0 @@
-Package {
-    name: "strata_mesh"
-    entry: "strata_mesh.main"
-}

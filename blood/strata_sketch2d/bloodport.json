@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_sketch2d",
-  "source": "crates/sculta-core/src/sketch2d.rs",
-  "effects": "Pure"
-}

@@ -1,5 +1,0 @@
-{
-  "unit": "sculta_boundary",
-  "source": "crates/sculta-core/src/boundary.rs",
-  "effects": "Pure"
-}
