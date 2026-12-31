@@ -1,0 +1,537 @@
+// Pure-Blood parametric CAD kernel for strata.
+// Provides watertight solid primitives (box, cylinder, cone/frustum, sphere, torus, tube, prism),
+// rigid transforms (translate, scale, rotate, Y-up), divergence-theorem volume & surface-area
+// inspection, OBJ/STL export, and a lightweight semicolon-separated assembly script runner.
+namespace strata.cad
+
+pub struct CadTri {
+    pub a: strata.math.Vec3,
+    pub b: strata.math.Vec3,
+    pub c: strata.math.Vec3,
+}
+
+pub struct CadMesh {
+    pub tris: Vec<CadTri>,
+}
+
+pub struct CadStats {
+    pub tri_count: u64,
+    pub volume: f64,
+    pub surface_area: f64,
+    pub min_pt: strata.math.Vec3,
+    pub max_pt: strata.math.Vec3,
+}
+
+pub fn empty_mesh() -> CadMesh {
+    CadMesh { tris: Vec.new<CadTri>() }
+}
+
+fn push_tri(mut tris: Vec<CadTri>, a: strata.math.Vec3, b: strata.math.Vec3, c: strata.math.Vec3) {
+    tris.push(CadTri { a: a.clone(), b: b.clone(), c: c.clone() })
+}
+
+fn push_quad(mut tris: Vec<CadTri>, p0: strata.math.Vec3, p1: strata.math.Vec3, p2: strata.math.Vec3, p3: strata.math.Vec3) {
+    push_tri(mut tris, p0, p1, p2)
+    push_tri(mut tris, p0, p2, p3)
+}
+
+pub fn merge_meshes(a: CadMesh, b: CadMesh) -> CadMesh {
+    let out = Vec.new<CadTri>()
+    let i: u64 = 0u64
+    while i < a.tris.len() {
+        let t = a.tris[i]
+        out.push(CadTri { a: t.a, b: t.b, c: t.c })
+        i = i + 1u64
+    }
+    let j: u64 = 0u64
+    while j < b.tris.len() {
+        let t = b.tris[j]
+        out.push(CadTri { a: t.a, b: t.b, c: t.c })
+        j = j + 1u64
+    }
+    CadMesh { tris: out }
+}
+
+// --- Exact Rigid Transforms ---
+pub fn translate(m: CadMesh, dx: f64, dy: f64, dz: f64) -> CadMesh {
+    let out = Vec.new<CadTri>()
+    let d = strata.math.vec3_new(dx, dy, dz)
+    let i: u64 = 0u64
+    while i < m.tris.len() {
+        let t = m.tris[i]
+        out.push(CadTri {
+            a: strata.math.vec3_add(t.a, d),
+            b: strata.math.vec3_add(t.b, d),
+            c: strata.math.vec3_add(t.c, d),
+        })
+        i = i + 1u64
+    }
+    CadMesh { tris: out }
+}
+
+pub fn scale_mesh(m: CadMesh, sx: f64, sy: f64, sz: f64) -> CadMesh {
+    let out = Vec.new<CadTri>()
+    let i: u64 = 0u64
+    while i < m.tris.len() {
+        let t = m.tris[i]
+        out.push(CadTri {
+            a: strata.math.vec3_new(t.a.x * sx, t.a.y * sy, t.a.z * sz),
+            b: strata.math.vec3_new(t.b.x * sx, t.b.y * sy, t.b.z * sz),
+            c: strata.math.vec3_new(t.c.x * sx, t.c.y * sy, t.c.z * sz),
+        })
+        i = i + 1u64
+    }
+    CadMesh { tris: out }
+}
+
+fn rot_x_pt(p: strata.math.Vec3, ca: f64, sa: f64) -> strata.math.Vec3 {
+    strata.math.vec3_new(p.x, p.y * ca - p.z * sa, p.y * sa + p.z * ca)
+}
+
+fn rot_y_pt(p: strata.math.Vec3, ca: f64, sa: f64) -> strata.math.Vec3 {
+    strata.math.vec3_new(p.x * ca + p.z * sa, p.y, (0.0 - p.x) * sa + p.z * ca)
+}
+
+fn rot_z_pt(p: strata.math.Vec3, ca: f64, sa: f64) -> strata.math.Vec3 {
+    strata.math.vec3_new(p.x * ca - p.y * sa, p.x * sa + p.y * ca, p.z)
+}
+
+pub fn rotate_x_deg(m: CadMesh, deg: f64) -> CadMesh {
+    let rad = deg * (strata.math.PI / 180.0)
+    let ca = strata.math.fast_cos(rad)
+    let sa = strata.math.fast_sin(rad)
+    let out = Vec.new<CadTri>()
+    let i: u64 = 0u64
+    while i < m.tris.len() {
+        let t = m.tris[i]
+        out.push(CadTri { a: rot_x_pt(t.a, ca, sa), b: rot_x_pt(t.b, ca, sa), c: rot_x_pt(t.c, ca, sa) })
+        i = i + 1u64
+    }
+    CadMesh { tris: out }
+}
+
+pub fn rotate_y_deg(m: CadMesh, deg: f64) -> CadMesh {
+    let rad = deg * (strata.math.PI / 180.0)
+    let ca = strata.math.fast_cos(rad)
+    let sa = strata.math.fast_sin(rad)
+    let out = Vec.new<CadTri>()
+    let i: u64 = 0u64
+    while i < m.tris.len() {
+        let t = m.tris[i]
+        out.push(CadTri { a: rot_y_pt(t.a, ca, sa), b: rot_y_pt(t.b, ca, sa), c: rot_y_pt(t.c, ca, sa) })
+        i = i + 1u64
+    }
+    CadMesh { tris: out }
+}
+
+pub fn rotate_z_deg(m: CadMesh, deg: f64) -> CadMesh {
+    let rad = deg * (strata.math.PI / 180.0)
+    let ca = strata.math.fast_cos(rad)
+    let sa = strata.math.fast_sin(rad)
+    let out = Vec.new<CadTri>()
+    let i: u64 = 0u64
+    while i < m.tris.len() {
+        let t = m.tris[i]
+        out.push(CadTri { a: rot_z_pt(t.a, ca, sa), b: rot_z_pt(t.b, ca, sa), c: rot_z_pt(t.c, ca, sa) })
+        i = i + 1u64
+    }
+    CadMesh { tris: out }
+}
+
+// Converts Z-up CAD mesh directly to Y-up (for Three.js / glTF / WebGL).
+pub fn to_y_up(m: CadMesh) -> CadMesh {
+    rotate_x_deg(m, -90.0)
+}
+
+// --- Watertight Parametric CAD Primitives ---
+
+// Centered in XY, resting on z = 0.
+pub fn cad_box(sx: f64, sy: f64, sz: f64) -> CadMesh {
+    let tris = Vec.new<CadTri>()
+    if sx <= 0.0 || sy <= 0.0 || sz <= 0.0 { return CadMesh { tris: tris } }
+    let hx = sx * 0.5
+    let hy = sy * 0.5
+    let p0 = strata.math.vec3_new(0.0 - hx, 0.0 - hy, 0.0)
+    let p1 = strata.math.vec3_new(hx,       0.0 - hy, 0.0)
+    let p2 = strata.math.vec3_new(hx,       hy,       0.0)
+    let p3 = strata.math.vec3_new(0.0 - hx, hy,       0.0)
+    let p4 = strata.math.vec3_new(0.0 - hx, 0.0 - hy, sz)
+    let p5 = strata.math.vec3_new(hx,       0.0 - hy, sz)
+    let p6 = strata.math.vec3_new(hx,       hy,       sz)
+    let p7 = strata.math.vec3_new(0.0 - hx, hy,       sz)
+    push_quad(mut tris, p4, p5, p6, p7) // +Z top
+    push_quad(mut tris, p0, p3, p2, p1) // -Z bottom
+    push_quad(mut tris, p0, p1, p5, p4) // -Y front
+    push_quad(mut tris, p2, p3, p7, p6) // +Y back
+    push_quad(mut tris, p3, p0, p4, p7) // -X left
+    push_quad(mut tris, p1, p2, p6, p5) // +X right
+    CadMesh { tris: tris }
+}
+
+// Regular n-sided prism (also handles cylinder when segs >= 16).
+pub fn cad_prism(sides: u64, r: f64, h: f64) -> CadMesh {
+    let tris = Vec.new<CadTri>()
+    let n = if sides < 3u64 { 3u64 } else if sides > 512u64 { 512u64 } else { sides }
+    if r <= 0.0 || h <= 0.0 { return CadMesh { tris: tris } }
+    let dtheta = strata.math.TWO_PI / n.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let cx = 1.0
+    let sy = 0.0
+    let pbot = strata.math.vec3_new(0.0, 0.0, 0.0)
+    let ptop = strata.math.vec3_new(0.0, 0.0, h)
+    let i: u64 = 0u64
+    while i < n {
+        let ncx = cx * cd - sy * sd
+        let nsy = sy * cd + cx * sd
+        if (i & 31u64) == 31u64 {
+            let sc = strata.math.renorm_unit_pair_scale(ncx, nsy)
+            ncx = ncx * sc
+            nsy = nsy * sc
+        }
+        if i + 1u64 == n {
+            ncx = 1.0
+            nsy = 0.0
+        }
+        let b0 = strata.math.vec3_new(r * cx,  r * sy,  0.0)
+        let b1 = strata.math.vec3_new(r * ncx, r * nsy, 0.0)
+        let t0 = strata.math.vec3_new(r * cx,  r * sy,  h)
+        let t1 = strata.math.vec3_new(r * ncx, r * nsy, h)
+        push_quad(mut tris, b0, b1, t1, t0)
+        push_tri(mut tris, ptop, t0, t1)
+        push_tri(mut tris, pbot, b1, b0)
+        cx = ncx
+        sy = nsy
+        i = i + 1u64
+    }
+    CadMesh { tris: tris }
+}
+
+pub fn cad_cylinder(r: f64, h: f64, segs: u64) -> CadMesh {
+    let n = if segs < 8u64 { 8u64 } else { segs }
+    cad_prism(n, r, h)
+}
+
+// Cone or truncated frustum (r_top == 0 gives a sharp cone).
+pub fn cad_cone(r_bot: f64, r_top: f64, h: f64, segs: u64) -> CadMesh {
+    let tris = Vec.new<CadTri>()
+    let n = if segs < 8u64 { 8u64 } else if segs > 512u64 { 512u64 } else { segs }
+    if r_bot <= 0.0 || r_top < 0.0 || h <= 0.0 { return CadMesh { tris: tris } }
+    let dtheta = strata.math.TWO_PI / n.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let cx = 1.0
+    let sy = 0.0
+    let pbot = strata.math.vec3_new(0.0, 0.0, 0.0)
+    let ptop = strata.math.vec3_new(0.0, 0.0, h)
+    let i: u64 = 0u64
+    while i < n {
+        let ncx = cx * cd - sy * sd
+        let nsy = sy * cd + cx * sd
+        if (i & 31u64) == 31u64 {
+            let sc = strata.math.renorm_unit_pair_scale(ncx, nsy)
+            ncx = ncx * sc
+            nsy = nsy * sc
+        }
+        if i + 1u64 == n {
+            ncx = 1.0
+            nsy = 0.0
+        }
+        let b0 = strata.math.vec3_new(r_bot * cx,  r_bot * sy,  0.0)
+        let b1 = strata.math.vec3_new(r_bot * ncx, r_bot * nsy, 0.0)
+        push_tri(mut tris, pbot, b1, b0)
+        if r_top <= 0.0000001 {
+            push_tri(mut tris, b0, b1, ptop)
+        } else {
+            let t0 = strata.math.vec3_new(r_top * cx,  r_top * sy,  h)
+            let t1 = strata.math.vec3_new(r_top * ncx, r_top * nsy, h)
+            push_quad(mut tris, b0, b1, t1, t0)
+            push_tri(mut tris, ptop, t0, t1)
+        }
+        cx = ncx
+        sy = nsy
+        i = i + 1u64
+    }
+    CadMesh { tris: tris }
+}
+
+// Hollow watertight cylindrical tube / pipe / bushing.
+pub fn cad_tube(outer_r: f64, inner_r: f64, h: f64, segs: u64) -> CadMesh {
+    let tris = Vec.new<CadTri>()
+    let n = if segs < 8u64 { 8u64 } else if segs > 512u64 { 512u64 } else { segs }
+    if outer_r <= 0.0 || inner_r <= 0.0 || inner_r >= outer_r || h <= 0.0 {
+        return CadMesh { tris: tris }
+    }
+    let dtheta = strata.math.TWO_PI / n.to_f64()
+    let cd = strata.math.fast_cos(dtheta)
+    let sd = strata.math.fast_sin(dtheta)
+    let cx = 1.0
+    let sy = 0.0
+    let i: u64 = 0u64
+    while i < n {
+        let ncx = cx * cd - sy * sd
+        let nsy = sy * cd + cx * sd
+        if (i & 31u64) == 31u64 {
+            let sc = strata.math.renorm_unit_pair_scale(ncx, nsy)
+            ncx = ncx * sc
+            nsy = nsy * sc
+        }
+        if i + 1u64 == n {
+            ncx = 1.0
+            nsy = 0.0
+        }
+        let ob0 = strata.math.vec3_new(outer_r * cx,  outer_r * sy,  0.0)
+        let ob1 = strata.math.vec3_new(outer_r * ncx, outer_r * nsy, 0.0)
+        let ot0 = strata.math.vec3_new(outer_r * cx,  outer_r * sy,  h)
+        let ot1 = strata.math.vec3_new(outer_r * ncx, outer_r * nsy, h)
+        let ib0 = strata.math.vec3_new(inner_r * cx,  inner_r * sy,  0.0)
+        let ib1 = strata.math.vec3_new(inner_r * ncx, inner_r * nsy, 0.0)
+        let it0 = strata.math.vec3_new(inner_r * cx,  inner_r * sy,  h)
+        let it1 = strata.math.vec3_new(inner_r * ncx, inner_r * nsy, h)
+        push_quad(mut tris, ob0, ob1, ot1, ot0) // outer wall
+        push_quad(mut tris, ib1, ib0, it0, it1) // inner wall (inward)
+        push_quad(mut tris, ot0, ot1, it1, it0) // top annulus
+        push_quad(mut tris, ib0, ib1, ob1, ob0) // bottom annulus
+        cx = ncx
+        sy = nsy
+        i = i + 1u64
+    }
+    CadMesh { tris: tris }
+}
+
+// Watertight UV sphere resting on z = 0 (center at z = r).
+pub fn cad_sphere(r: f64, segs: u64, rings: u64) -> CadMesh {
+    let tris = Vec.new<CadTri>()
+    let n = if segs < 8u64 { 8u64 } else if segs > 256u64 { 256u64 } else { segs }
+    let m = if rings < 6u64 { 6u64 } else if rings > 128u64 { 128u64 } else { rings }
+    if r <= 0.0 { return CadMesh { tris: tris } }
+    let south = strata.math.vec3_new(0.0, 0.0, 0.0)
+    let north = strata.math.vec3_new(0.0, 0.0, r * 2.0)
+    let dtheta = strata.math.TWO_PI / n.to_f64()
+    let dphi = strata.math.PI / m.to_f64()
+
+    let ri: u64 = 1u64
+    while ri < m {
+        let phi0 = dphi * ri.to_f64()
+        let phi1 = dphi * (ri + 1u64).to_f64()
+        let z0 = r - r * strata.math.fast_cos(phi0)
+        let rr0 = r * strata.math.fast_sin(phi0)
+        let z1 = r - r * strata.math.fast_cos(phi1)
+        let rr1 = r * strata.math.fast_sin(phi1)
+
+        let cd = strata.math.fast_cos(dtheta)
+        let sd = strata.math.fast_sin(dtheta)
+        let cx = 1.0
+        let sy = 0.0
+        let si: u64 = 0u64
+        while si < n {
+            let ncx = cx * cd - sy * sd
+            let nsy = sy * cd + cx * sd
+            if si + 1u64 == n {
+                ncx = 1.0
+                nsy = 0.0
+            }
+            let p00 = strata.math.vec3_new(rr0 * cx,  rr0 * sy,  z0)
+            let p10 = strata.math.vec3_new(rr0 * ncx, rr0 * nsy, z0)
+            if ri == 1u64 {
+                push_tri(mut tris, south, p10, p00)
+            }
+            if ri + 1u64 == m {
+                push_tri(mut tris, north, p00, p10)
+            } else {
+                let p01 = strata.math.vec3_new(rr1 * cx,  rr1 * sy,  z1)
+                let p11 = strata.math.vec3_new(rr1 * ncx, rr1 * nsy, z1)
+                push_quad(mut tris, p00, p10, p11, p01)
+            }
+            cx = ncx
+            sy = nsy
+            si = si + 1u64
+        }
+        ri = ri + 1u64
+    }
+    CadMesh { tris: tris }
+}
+
+// Watertight closed torus resting on z = 0 (center at z = minor_r).
+pub fn cad_torus(major_r: f64, minor_r: f64, maj_segs: u64, min_segs: u64) -> CadMesh {
+    let tris = Vec.new<CadTri>()
+    let n = if maj_segs < 8u64 { 8u64 } else if maj_segs > 256u64 { 256u64 } else { maj_segs }
+    let m = if min_segs < 8u64 { 8u64 } else if min_segs > 128u64 { 128u64 } else { min_segs }
+    if major_r <= minor_r || minor_r <= 0.0 { return CadMesh { tris: tris } }
+    let dt = strata.math.TWO_PI / n.to_f64()
+    let dp = strata.math.TWO_PI / m.to_f64()
+    let cdt = strata.math.fast_cos(dt)
+    let sdt = strata.math.fast_sin(dt)
+    let cdp = strata.math.fast_cos(dp)
+    let sdp = strata.math.fast_sin(dp)
+
+    let cx = 1.0
+    let sy = 0.0
+    let i: u64 = 0u64
+    while i < n {
+        let ncx = cx * cdt - sy * sdt
+        let nsy = sy * cdt + cx * sdt
+        if i + 1u64 == n { ncx = 1.0; nsy = 0.0 }
+
+        let cp = 1.0
+        let sp = 0.0
+        let j: u64 = 0u64
+        while j < m {
+            let ncp = cp * cdp - sp * sdp
+            let nsp = sp * cdp + cp * sdp
+            if j + 1u64 == m { ncp = 1.0; nsp = 0.0 }
+
+            let rr0 = major_r + minor_r * cp
+            let rr1 = major_r + minor_r * ncp
+            let z0 = minor_r + minor_r * sp
+            let z1 = minor_r + minor_r * nsp
+
+            let p00 = strata.math.vec3_new(rr0 * cx,  rr0 * sy,  z0)
+            let p10 = strata.math.vec3_new(rr0 * ncx, rr0 * nsy, z0)
+            let p11 = strata.math.vec3_new(rr1 * ncx, rr1 * nsy, z1)
+            let p01 = strata.math.vec3_new(rr1 * cx,  rr1 * sy,  z1)
+            push_quad(mut tris, p00, p10, p11, p01)
+
+            cp = ncp
+            sp = nsp
+            j = j + 1u64
+        }
+        cx = ncx
+        sy = nsy
+        i = i + 1u64
+    }
+    CadMesh { tris: tris }
+}
+
+// --- Exact Mesh Analysis (Divergence-Theorem Volume, Surface Area, BBox) ---
+pub fn cad_stats(m: CadMesh) -> CadStats {
+    let n = m.tris.len()
+    if n == 0u64 {
+        let z = strata.math.vec3_new(0.0, 0.0, 0.0)
+        return CadStats { tri_count: 0u64, volume: 0.0, surface_area: 0.0, min_pt: z.clone(), max_pt: z }
+    }
+    let f0 = m.tris[0].a
+    let min_x = f0.x; let min_y = f0.y; let min_z = f0.z
+    let max_x = f0.x; let max_y = f0.y; let max_z = f0.z
+    let vol6: f64 = 0.0
+    let area2: f64 = 0.0
+    let i: u64 = 0u64
+    while i < n {
+        let t = m.tris[i]
+        let a = t.a; let b = t.b; let c = t.c
+        if a.x < min_x { min_x = a.x }; if b.x < min_x { min_x = b.x }; if c.x < min_x { min_x = c.x }
+        if a.y < min_y { min_y = a.y }; if b.y < min_y { min_y = b.y }; if c.y < min_y { min_y = c.y }
+        if a.z < min_z { min_z = a.z }; if b.z < min_z { min_z = b.z }; if c.z < min_z { min_z = c.z }
+        if a.x > max_x { max_x = a.x }; if b.x > max_x { max_x = b.x }; if c.x > max_x { max_x = c.x }
+        if a.y > max_y { max_y = a.y }; if b.y > max_y { max_y = b.y }; if c.y > max_y { max_y = c.y }
+        if a.z > max_z { max_z = a.z }; if b.z > max_z { max_z = b.z }; if c.z > max_z { max_z = c.z }
+        vol6 = vol6 + strata.math.vec3_dot(a, strata.math.vec3_cross(b, c))
+        let e1 = strata.math.vec3_sub(b, a)
+        let e2 = strata.math.vec3_sub(c, a)
+        let cr = strata.math.vec3_cross(e1, e2)
+        area2 = area2 + strata.math.sqrt_f64(strata.math.vec3_dot(cr, cr))
+        i = i + 1u64
+    }
+    CadStats {
+        tri_count: n,
+        volume: vol6 / 6.0,
+        surface_area: area2 * 0.5,
+        min_pt: strata.math.vec3_new(min_x, min_y, min_z),
+        max_pt: strata.math.vec3_new(max_x, max_y, max_z),
+    }
+}
+
+pub fn format_stats(name: str, m: CadMesh) -> str {
+    let s = cad_stats(m)
+    let sx = s.max_pt.x - s.min_pt.x
+    let sy = s.max_pt.y - s.min_pt.y
+    let sz = s.max_pt.z - s.min_pt.z
+    "$name: F=${s.tri_count} vol=${s.volume} area=${s.surface_area} bbox=[${s.min_pt.x},${s.min_pt.y},${s.min_pt.z}]..[${s.max_pt.x},${s.max_pt.y},${s.max_pt.z}] size=[$sx,$sy,$sz]\n"
+}
+
+// --- OBJ & STL Exporters with Exact Unit Normals ---
+pub fn export_cad_obj(name: str, m: CadMesh) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str("# strata CAD solid: $name (pure Blood)\nmtllib strata.mtl\no $name\nusemtl glazed_porcelain\n")
+    let i: u64 = 0u64
+    while i < m.tris.len() {
+        let t = m.tris[i]
+        let e1 = strata.math.vec3_sub(t.b, t.a)
+        let e2 = strata.math.vec3_sub(t.c, t.a)
+        let cr = strata.math.vec3_cross(e1, e2)
+        let len = strata.math.sqrt_f64(strata.math.vec3_dot(cr, cr))
+        let nx = if len > 0.0 { cr.x / len } else { 0.0 }
+        let ny = if len > 0.0 { cr.y / len } else { 0.0 }
+        let nz = if len > 0.0 { cr.z / len } else { 1.0 }
+        b.push_str("v ${t.a.x} ${t.a.y} ${t.a.z}\nv ${t.b.x} ${t.b.y} ${t.b.z}\nv ${t.c.x} ${t.c.y} ${t.c.z}\n")
+        b.push_str("vn $nx $ny $nz\n")
+        i = i + 1u64
+    }
+    let j: u64 = 0u64
+    while j < m.tris.len() {
+        let v0 = j * 3u64 + 1u64
+        let ni = j + 1u64
+        b.push_str("f $v0//$ni ${v0 + 1u64}//$ni ${v0 + 2u64}//$ni\n")
+        j = j + 1u64
+    }
+    b.to_str() ?? ""
+}
+
+pub fn export_cad_stl(name: str, m: CadMesh) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str("solid $name\n")
+    let i: u64 = 0u64
+    while i < m.tris.len() {
+        let t = m.tris[i]
+        let e1 = strata.math.vec3_sub(t.b, t.a)
+        let e2 = strata.math.vec3_sub(t.c, t.a)
+        let cr = strata.math.vec3_cross(e1, e2)
+        let len = strata.math.sqrt_f64(strata.math.vec3_dot(cr, cr))
+        let nx = if len > 0.0 { cr.x / len } else { 0.0 }
+        let ny = if len > 0.0 { cr.y / len } else { 0.0 }
+        let nz = if len > 0.0 { cr.z / len } else { 1.0 }
+        b.push_str("  facet normal $nx $ny $nz\n    outer loop\n")
+        b.push_str("      vertex ${t.a.x} ${t.a.y} ${t.a.z}\n")
+        b.push_str("      vertex ${t.b.x} ${t.b.y} ${t.b.z}\n")
+        b.push_str("      vertex ${t.c.x} ${t.c.y} ${t.c.z}\n")
+        b.push_str("    endloop\n  endfacet\n")
+        i = i + 1u64
+    }
+    b.push_str("endsolid $name\n")
+    b.to_str() ?? ""
+}
+
+test "cad primitives have exact analytical volumes" {
+    let b = cad_box(2.0, 3.0, 4.0)
+    let bs = cad_stats(b)
+    assert strata.math.abs_f64(bs.volume - 24.0) < 0.0001
+    assert strata.math.abs_f64(bs.surface_area - 52.0) < 0.0001
+
+    let cyl = cad_cylinder(1.0, 2.0, 64u64)
+    let cs = cad_stats(cyl)
+    let expected_cyl = strata.math.PI * 2.0
+    assert strata.math.abs_f64(cs.volume - expected_cyl) < 0.05
+
+    let sph = cad_sphere(1.0, 32u64, 16u64)
+    let ss = cad_stats(sph)
+    let expected_sph = (4.0 / 3.0) * strata.math.PI
+    assert strata.math.abs_f64(ss.volume - expected_sph) < 0.08
+
+    let tor = cad_torus(2.0, 0.5, 64u64, 32u64)
+    let ts = cad_stats(tor)
+    let expected_tor = 2.0 * strata.math.PI * strata.math.PI * 2.0 * 0.25
+    assert strata.math.abs_f64(ts.volume - expected_tor) < 0.12
+
+    let tube = cad_tube(1.0, 0.6, 2.0, 48u64)
+    let tus = cad_stats(tube)
+    let expected_tube = strata.math.PI * (1.0 - 0.36) * 2.0
+    assert strata.math.abs_f64(tus.volume - expected_tube) < 0.08
+
+    let nut = cad_prism(6u64, 1.0, 0.5)
+    assert cad_stats(nut).volume > 1.2
+
+    let asm = merge_meshes(cad_box(2.0, 2.0, 0.2), translate(cad_cylinder(0.4, 1.0, 24u64), 0.0, 0.0, 0.2))
+    assert cad_stats(asm).tri_count > 100u64
+    assert export_cad_obj("asm", asm).contains("o asm\n")
+    assert export_cad_stl("asm", asm).starts_with("solid asm\n")
+}

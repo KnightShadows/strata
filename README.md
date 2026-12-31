@@ -50,6 +50,9 @@ cmd /c "echo render martini_glass | strata.exe > martini_glass.png"
 cmd /c "echo render_city          | strata.exe > city.png"
 cmd /c "echo units mm             | strata.exe"
 cmd /c "echo revolve 48 0.3,0.0 0.4,0.5 0.25,0.9 | strata.exe > custom.obj"
+cmd /c "echo cylinder 0.5 2 32    | strata.exe > cyl.obj"
+cmd /c "echo yup torus 1 0.3 32   | strata.exe > torus_yup.obj"
+cmd /c "echo inspect box_cad 2 3 4 | strata.exe"
 ```
 
 Segment counts must be integers in `8..=512`. Invalid commands or out-of-range counts print an error and exit with status `1`.
@@ -100,7 +103,8 @@ Direct process benchmark (7 runs, no shell wrapper) on the earlier 25-building c
 
 ## Layout
 
-- `package.blood`, `src/` — Unified pure-Blood package (`math`, `units`, `primitives`, `export`, `catalog`, `city`, `render`, `main`)
+- `package.blood`, `src/` — Unified pure-Blood package (`math`, `units`, `cad`, `primitives`, `export`, `catalog`, `city`, `render`, `main`)
+- `tests/` — End-to-end CLI smoke test suites (`smoke.ps1`, `smoke.sh`)
 - `models/` — Generated `.obj`, `.stl`, `.mtl`, and `.png` showcase files (`models/objects/` holds 235 split city `.obj` files)
 - `docs/PORTING.md` — Porting notes
 - `.github/workflows/` — `ci.yml` and `release.yml`

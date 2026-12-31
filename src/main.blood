@@ -30,7 +30,7 @@ fn parse_segs_strict(s: str) -> u64 fails { ArgError } {
 }
 
 fn help_text() -> str {
-    "strata $VERSION — pure Blood procedural 3D object library & software renderer\n\nCatalog (220 distinct objects: cups, glasses, bottles, bowls, plates, vases, chess, CAD):\n  list               List all 220 catalog objects (name, category, material)\n  count              Print catalog object count\n  obj <name> [segs]  Emit smooth watertight OBJ for any catalog object (default 48)\n  stl <name> [segs]  Emit watertight ASCII STL for any catalog object (default 48)\n  render <name> [segs] Render 384x384 PNG preview for any catalog object (default 72)\n  revolve <segs> <r,z> ...  Emit smooth watertight OBJ from a custom (r, z) profile\n  units <name>       Print unit metadata (um, mm, cm, m, in, ft)\n  <name> [segs]      Shorthand: emit OBJ directly (e.g. 'wine_glass 64')\n\nBuilt-in shortcuts:\n  cup / vase / pawn / bowl [segs]        Emit OBJ\n  cup_stl / vase_stl / pawn_stl / bowl_stl [segs]  Emit ASCII STL\n  box / box_stl      Emit watertight 4x2x0.4 box OBJ / STL\n  mtl                Emit PBR material library (strata.mtl)\n  city / city_mtl    Emit 235-object 3D game city OBJ / MTL\n  render_cup / render_vase / render_pawn / render_bowl [segs]  Render 384x384 PNG\n  render_city        Render 1200x800 game city PNG to stdout\n  version            Print version\n  help               Print this help\n"
+    "strata $VERSION — pure Blood procedural 3D object library & software renderer\n\nCatalog (220 distinct objects: cups, glasses, bottles, bowls, plates, vases, chess, CAD):\n  list               List all 220 catalog objects (name, category, material)\n  count              Print catalog object count\n  obj <name> [segs]  Emit smooth watertight OBJ for any catalog object (default 48)\n  stl <name> [segs]  Emit watertight ASCII STL for any catalog object (default 48)\n  render <name> [segs] Render 384x384 PNG preview for any catalog object (default 72)\n  revolve <segs> <r,z> ...  Emit smooth watertight OBJ from a custom (r, z) profile\n  units <name>       Print unit metadata (um, mm, cm, m, in, ft)\n\nParametric CAD solids (add 'yup ' prefix for Y-up Three.js export):\n  box_cad <sx> <sy> <sz>          Box resting on z=0\n  cylinder <r> <h> [segs]         Cylinder (default 48)\n  cone <rb> <rt> <h> [segs]       Cone or frustum (rt=0 for point, default 48)\n  sphere <r> [segs]               UV sphere resting on z=0 (default 32)\n  torus <R> <r> [segs]            Closed torus resting on z=0 (default 36)\n  tube <ro> <ri> <h> [segs]       Hollow pipe/bushing (default 48)\n  prism <sides> <r> <h>           Regular n-gon prism (e.g. hex nut)\n  inspect <cad_cmd>               Print F, volume, surface area, bbox & size\n  <name> [segs]      Shorthand: emit OBJ directly (e.g. 'wine_glass 64')\n\nBuilt-in shortcuts:\n  cup / vase / pawn / bowl [segs]        Emit OBJ\n  cup_stl / vase_stl / pawn_stl / bowl_stl [segs]  Emit ASCII STL\n  box / box_stl      Emit watertight 4x2x0.4 box OBJ / STL\n  mtl                Emit PBR material library (strata.mtl)\n  city / city_mtl    Emit 235-object 3D game city OBJ / MTL\n  render_cup / render_vase / render_pawn / render_bowl [segs]  Render 384x384 PNG\n  render_city        Render 1200x800 game city PNG to stdout\n  version            Print version\n  help               Print this help\n"
 }
 
 fn parse_name_and_segs(arg: str, default_segs: u64) -> (str, u64) fails { ArgError } {
@@ -108,6 +108,108 @@ fn parse_revolve_cmd(arg: str) -> str fails { ArgError } {
     let pbot = pts[0].z
     let ptop = pts[pts.len() - 1u64].z
     strata.export.export_revolve_obj_smooth("strata_custom", "glazed_porcelain", pts, pbot, ptop, segs, 2u64)
+}
+
+fn split_tokens(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let cur = s.trim()
+    while !cur.is_empty() {
+        let sp = try {
+            let p = cur.find(" ")?
+            p
+        } catch {
+            std.NotFound { .. } => cur.len(),
+        }
+        let tok = cur[0..sp].trim()
+        if !tok.is_empty() {
+            out.push(tok.clone())
+        }
+        if sp >= cur.len() { break }
+        cur = cur[sp + 1u64..cur.len()].trim()
+    }
+    out
+}
+
+fn eval_cad_primitive(cmd: str) -> (str, strata.cad.CadMesh) fails { ArgError } {
+    let toks = split_tokens(cmd)
+    if toks.len() == 0u64 {
+        fail ArgError { message: "empty CAD command" }
+    }
+    let op = toks[0]
+    if op == "box_cad" {
+        if toks.len() != 4u64 { fail ArgError { message: "usage: box_cad <sx> <sy> <sz>" } }
+        let sx = parse_f64_strict(toks[1])?
+        let sy = parse_f64_strict(toks[2])?
+        let sz = parse_f64_strict(toks[3])?
+        let m = strata.cad.cad_box(sx, sy, sz)
+        if m.tris.len() == 0u64 { fail ArgError { message: "box dimensions must be > 0" } }
+        return ("cad_box", m)
+    }
+    if op == "cylinder" {
+        if toks.len() < 3u64 || toks.len() > 4u64 { fail ArgError { message: "usage: cylinder <r> <h> [segs]" } }
+        let r = parse_f64_strict(toks[1])?
+        let h = parse_f64_strict(toks[2])?
+        let segs = if toks.len() == 4u64 { parse_segs_strict(toks[3])? } else { 48u64 }
+        let m = strata.cad.cad_cylinder(r, h, segs)
+        if m.tris.len() == 0u64 { fail ArgError { message: "cylinder r and h must be > 0" } }
+        return ("cad_cylinder", m)
+    }
+    if op == "cone" {
+        if toks.len() < 4u64 || toks.len() > 5u64 { fail ArgError { message: "usage: cone <r_bot> <r_top> <h> [segs]" } }
+        let rb = parse_f64_strict(toks[1])?
+        let rt = parse_f64_strict(toks[2])?
+        let h = parse_f64_strict(toks[3])?
+        let segs = if toks.len() == 5u64 { parse_segs_strict(toks[4])? } else { 48u64 }
+        let m = strata.cad.cad_cone(rb, rt, h, segs)
+        if m.tris.len() == 0u64 { fail ArgError { message: "cone requires r_bot > 0, r_top >= 0, h > 0" } }
+        return ("cad_cone", m)
+    }
+    if op == "sphere" {
+        if toks.len() < 2u64 || toks.len() > 3u64 { fail ArgError { message: "usage: sphere <r> [segs]" } }
+        let r = parse_f64_strict(toks[1])?
+        let segs = if toks.len() == 3u64 { parse_segs_strict(toks[2])? } else { 32u64 }
+        let m = strata.cad.cad_sphere(r, segs, segs / 2u64)
+        if m.tris.len() == 0u64 { fail ArgError { message: "sphere r must be > 0" } }
+        return ("cad_sphere", m)
+    }
+    if op == "torus" {
+        if toks.len() < 3u64 || toks.len() > 4u64 { fail ArgError { message: "usage: torus <R> <r> [segs]" } }
+        let maj = parse_f64_strict(toks[1])?
+        let min_r = parse_f64_strict(toks[2])?
+        let segs = if toks.len() == 4u64 { parse_segs_strict(toks[3])? } else { 36u64 }
+        let m = strata.cad.cad_torus(maj, min_r, segs, segs / 2u64)
+        if m.tris.len() == 0u64 { fail ArgError { message: "torus requires R > r > 0" } }
+        return ("cad_torus", m)
+    }
+    if op == "tube" {
+        if toks.len() < 4u64 || toks.len() > 5u64 { fail ArgError { message: "usage: tube <r_out> <r_in> <h> [segs]" } }
+        let ro = parse_f64_strict(toks[1])?
+        let ri = parse_f64_strict(toks[2])?
+        let h = parse_f64_strict(toks[3])?
+        let segs = if toks.len() == 5u64 { parse_segs_strict(toks[4])? } else { 48u64 }
+        let m = strata.cad.cad_tube(ro, ri, h, segs)
+        if m.tris.len() == 0u64 { fail ArgError { message: "tube requires r_out > r_in > 0 and h > 0" } }
+        return ("cad_tube", m)
+    }
+    if op == "prism" {
+        if toks.len() != 4u64 { fail ArgError { message: "usage: prism <sides> <r> <h>" } }
+        let sides = try { std.num.parse_u64(toks[1])? } catch {
+            std.Malformed { .. } => fail ArgError { message: "invalid prism sides" },
+            std.Overflow { .. } => fail ArgError { message: "prism sides overflow" },
+        }
+        let r = parse_f64_strict(toks[2])?
+        let h = parse_f64_strict(toks[3])?
+        let m = strata.cad.cad_prism(sides, r, h)
+        if m.tris.len() == 0u64 { fail ArgError { message: "prism requires r > 0 and h > 0" } }
+        return ("cad_prism", m)
+    }
+    fail ArgError { message: "unknown CAD primitive '$op'" }
+}
+
+fn is_cad_prefix(t: str) -> bool {
+    t.starts_with("box_cad ") || t.starts_with("cylinder ") || t.starts_with("cone ") ||
+    t.starts_with("sphere ") || t.starts_with("torus ") || t.starts_with("tube ") ||
+    t.starts_with("prism ")
 }
 
 fn ok_res(s: str) -> CmdResult { CmdResult { ok: true, output: s.clone() } }
@@ -196,6 +298,30 @@ pub fn dispatch_result(input: str) -> CmdResult {
     }
     if t.starts_with("revolve ") {
         return try { ok_res(parse_revolve_cmd(t[8..t.len()])?) } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+    if t.starts_with("inspect ") {
+        return try {
+            let (name, m) = eval_cad_primitive(t[8..t.len()])?
+            ok_res(strata.cad.format_stats(name, m))
+        } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+    if t.starts_with("yup ") {
+        return try {
+            let (name, m) = eval_cad_primitive(t[4..t.len()])?
+            ok_res(strata.cad.export_cad_obj(name, strata.cad.to_y_up(m)))
+        } catch {
+            ArgError { message: m } => err_res(m),
+        }
+    }
+    if is_cad_prefix(t) {
+        return try {
+            let (name, m) = eval_cad_primitive(t)?
+            ok_res(strata.cad.export_cad_obj(name, m))
+        } catch {
             ArgError { message: m } => err_res(m),
         }
     }
@@ -331,4 +457,12 @@ test "dispatch handles models, STL, strict errors, and version" {
     let custom = dispatch_result("revolve 16 0.3,0.0 0.4,0.5 0.25,0.8")
     assert custom.ok && custom.output.contains("o strata_custom\n") && custom.output.contains("vn ")
     assert !dispatch_result("revolve 16 0.2,0.0 0.5,1.0 0.5,0.0 0.2,1.0").ok
+    assert dispatch_result("cylinder 0.5 2 24").ok
+    assert dispatch_result("cone 0.6 0.0 1.5 24").ok
+    assert dispatch_result("sphere 0.5 24").ok
+    assert dispatch_result("torus 1.0 0.3 24").ok
+    assert dispatch_result("tube 0.6 0.4 1.2 24").ok
+    assert dispatch_result("prism 6 0.5 0.4").ok
+    assert dispatch_result("yup cylinder 0.5 2 16").ok
+    assert dispatch("inspect box_cad 2 3 4").contains("vol=24.0")
 }
