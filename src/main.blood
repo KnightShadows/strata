@@ -1,7 +1,7 @@
 // Unified strata CLI entrypoint (pure Blood).
 namespace strata
 
-pub const VERSION: str = "0.1.5"
+pub const VERSION: str = "0.1.6"
 pub const MIN_SEGS: u64 = 8u64
 pub const MAX_SEGS: u64 = 512u64
 
@@ -441,7 +441,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
 
 test "dispatch handles models, STL, strict errors, and version" {
     assert dispatch_result("version").ok
-    assert dispatch("version").contains("0.1.5")
+    assert dispatch("version").contains("0.1.6")
     assert dispatch("cup 24").contains("o strata_cup")
     assert dispatch("cup_stl 16").starts_with("solid strata_cup\n")
     assert dispatch("vase 32").contains("o strata_vase")

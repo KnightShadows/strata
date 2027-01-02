@@ -18,7 +18,7 @@
 
 Pure [Blood](https://blood-lang.org/) port inspired by [`wrong-nebula/sculta`](https://github.com/wrong-nebula/sculta). Generates watertight OBJ / ASCII STL meshes, PBR `.mtl` libraries, and compressed PNG previews via a built-in Z-buffer renderer and Fixed-Huffman RLE DEFLATE encoder ([`src/render.blood`](src/render.blood)).
 
-**Status (`0.1.5`):** Supports **220 parametric 3D objects** (with `#0`..`#999999` size/shape/material variants), a `box`, and a **235-object** 3D game city map. Mesh import, custom user profiles, and CSG booleans are not yet implemented.
+**Status (`0.1.6`):** Supports **220 parametric 3D objects** (with `#0`..`#999999` size/shape/material variants), a `box`, and a **235-object** 3D game city map. Mesh import, custom user profiles, and CSG booleans are not yet implemented.
 
 ## Install
 
