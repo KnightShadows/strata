@@ -12,6 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-c41224?style=flat&colorA=111111&colorB=c41224" alt="License: Apache-2.0"></a>
   <a href="https://blood-lang.org/"><img src="https://img.shields.io/badge/Blood-0.0.28%2B-c41224?style=flat&colorA=111111&colorB=c41224" alt="Blood 0.0.28+"></a>
   <a href="https://github.com/KnightShadows/strata/releases"><img src="https://img.shields.io/badge/Platforms-Linux%20%7C%20macOS%20%7C%20Windows-c41224?style=flat&colorA=111111&colorB=c41224" alt="Platforms: Linux | macOS | Windows"></a>
+  <a href="https://github.com/KnightShadows/strata"><img src="https://visitor-badge.laobi.icu/badge?page_id=KnightShadows.strata&left_color=111111&right_color=c41224&left_text=Visitors" alt="Visitors"></a>
 </p>
 
 ---
