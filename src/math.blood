@@ -61,6 +61,14 @@ pub fn abs_f64(x: f64) -> f64 {
     if x < 0.0 { 0.0 - x } else { x }
 }
 
+// Rounds a floating-point value to 5 decimal places, avoiding -0.0 and 16-digit float drift.
+pub fn round5(x: f64) -> f64 {
+    let scaled = x * 100000.0
+    let r: i64 = if scaled >= 0.0 { (scaled + 0.5).to_i64() } else { (scaled - 0.5).to_i64() }
+    if r == 0i64 { return 0.0 }
+    r.to_f64() / 100000.0
+}
+
 // Fast range-reduced Taylor approximation for cos(x), reduced to [-pi/2, pi/2] (< 1e-14 accuracy).
 pub fn fast_cos(x: f64) -> f64 {
     let a = x

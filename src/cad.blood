@@ -460,10 +460,10 @@ pub fn export_cad_obj(name: str, m: CadMesh) -> str {
         let e2 = strata.math.vec3_sub(t.c, t.a)
         let cr = strata.math.vec3_cross(e1, e2)
         let len = strata.math.sqrt_f64(strata.math.vec3_dot(cr, cr))
-        let nx = if len > 0.0 { cr.x / len } else { 0.0 }
-        let ny = if len > 0.0 { cr.y / len } else { 0.0 }
-        let nz = if len > 0.0 { cr.z / len } else { 1.0 }
-        b.push_str("v ${t.a.x} ${t.a.y} ${t.a.z}\nv ${t.b.x} ${t.b.y} ${t.b.z}\nv ${t.c.x} ${t.c.y} ${t.c.z}\n")
+        let nx = strata.math.round5(if len > 0.0 { cr.x / len } else { 0.0 })
+        let ny = strata.math.round5(if len > 0.0 { cr.y / len } else { 0.0 })
+        let nz = strata.math.round5(if len > 0.0 { cr.z / len } else { 1.0 })
+        b.push_str("v ${strata.math.round5(t.a.x)} ${strata.math.round5(t.a.y)} ${strata.math.round5(t.a.z)}\nv ${strata.math.round5(t.b.x)} ${strata.math.round5(t.b.y)} ${strata.math.round5(t.b.z)}\nv ${strata.math.round5(t.c.x)} ${strata.math.round5(t.c.y)} ${strata.math.round5(t.c.z)}\n")
         b.push_str("vn $nx $ny $nz\n")
         i = i + 1u64
     }

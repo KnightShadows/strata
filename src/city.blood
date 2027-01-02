@@ -582,6 +582,7 @@ pub fn export_city_obj() -> str {
     let b = std.bytes.Bytes.new()
     b.push_str("# strata Realistic 3D Game City Map — ${objs.len()} separate objects (pure Blood)\nmtllib city.mtl\n")
     let v_offset: u64 = 1u64
+    let n_offset: u64 = 1u64
     let oi: u64 = 0u64
     while oi < objs.len() {
         let obj = objs[oi]
@@ -589,9 +590,38 @@ pub fn export_city_obj() -> str {
         let i = obj.start
         while i < obj.end {
             let t = tris[i]
-            b.push_str("v ${t.ax} ${t.ay} ${t.az}\n")
-            b.push_str("v ${t.bx} ${t.by} ${t.bz}\n")
-            b.push_str("v ${t.cx} ${t.cy} ${t.cz}\n")
+            let e1x = t.bx - t.ax; let e1y = t.by - t.ay; let e1z = t.bz - t.az
+            let e2x = t.cx - t.ax; let e2y = t.cy - t.ay; let e2z = t.cz - t.az
+            let fnx = e1y * e2z - e1z * e2y
+            let fny = e1z * e2x - e1x * e2z
+            let fnz = e1x * e2y - e1y * e2x
+            let nlen = strata.math.sqrt_f64(fnx * fnx + fny * fny + fnz * fnz)
+            let inv_n = if nlen > 0.0000001 { 1.0 / nlen } else { 0.0 }
+            let nx = strata.math.round5(fnx * inv_n)
+            let ny = strata.math.round5(fny * inv_n)
+            let nz = strata.math.round5(if nlen > 0.0000001 { fnz * inv_n } else { 1.0 })
+
+            b.push_str("v ${strata.math.round5(t.ax)} ${strata.math.round5(t.ay)} ${strata.math.round5(t.az)}\n")
+            b.push_str("v ${strata.math.round5(t.bx)} ${strata.math.round5(t.by)} ${strata.math.round5(t.bz)}\n")
+            b.push_str("v ${strata.math.round5(t.cx)} ${strata.math.round5(t.cy)} ${strata.math.round5(t.cz)}\n")
+
+            // Triplanar-style UVs: horizontal faces map (x, y); vertical walls map (x/y, z).
+            let az_abs = strata.math.abs_f64(nz)
+            let ax_abs = strata.math.abs_f64(nx)
+            if az_abs >= 0.7 {
+                b.push_str("vt ${strata.math.round5((t.ax + 6.3) / 12.6)} ${strata.math.round5((t.ay + 6.3) / 12.6)}\n")
+                b.push_str("vt ${strata.math.round5((t.bx + 6.3) / 12.6)} ${strata.math.round5((t.by + 6.3) / 12.6)}\n")
+                b.push_str("vt ${strata.math.round5((t.cx + 6.3) / 12.6)} ${strata.math.round5((t.cy + 6.3) / 12.6)}\n")
+            } else if ax_abs >= 0.7 {
+                b.push_str("vt ${strata.math.round5((t.ay + 6.3) / 12.6)} ${strata.math.round5(t.az / 4.5)}\n")
+                b.push_str("vt ${strata.math.round5((t.by + 6.3) / 12.6)} ${strata.math.round5(t.bz / 4.5)}\n")
+                b.push_str("vt ${strata.math.round5((t.cy + 6.3) / 12.6)} ${strata.math.round5(t.cz / 4.5)}\n")
+            } else {
+                b.push_str("vt ${strata.math.round5((t.ax + 6.3) / 12.6)} ${strata.math.round5(t.az / 4.5)}\n")
+                b.push_str("vt ${strata.math.round5((t.bx + 6.3) / 12.6)} ${strata.math.round5(t.bz / 4.5)}\n")
+                b.push_str("vt ${strata.math.round5((t.cx + 6.3) / 12.6)} ${strata.math.round5(t.cz / 4.5)}\n")
+            }
+            b.push_str("vn $nx $ny $nz\n")
             i = i + 1u64
         }
         let last_mat: u8 = 255u8
@@ -602,8 +632,9 @@ pub fn export_city_obj() -> str {
                 last_mat = t.mat_id
                 b.push_str("usemtl ${mat_name(t.mat_id)}\n")
             }
-            b.push_str("f $v_offset ${v_offset + 1u64} ${v_offset + 2u64}\n")
+            b.push_str("f $v_offset/$v_offset/$n_offset ${v_offset + 1u64}/${v_offset + 1u64}/$n_offset ${v_offset + 2u64}/${v_offset + 2u64}/$n_offset\n")
             v_offset = v_offset + 3u64
+            n_offset = n_offset + 1u64
             j = j + 1u64
         }
         oi = oi + 1u64

@@ -92,33 +92,55 @@ pub fn export_revolve_obj_smooth(name: str, material: str, raw_profile: Vec<stra
         k = k + 1u64
     }
 
+    // Precompute normalized cumulative profile arc length for cylindrical UV v in [0, 1].
+    let v_arr = Vec.new<f64>()
+    let total_arc: f64 = 0.0
+    v_arr.push(0.0)
+    let ai: u64 = 1u64
+    while ai < n_prof {
+        let p0 = profile[ai - 1u64]
+        let p1 = profile[ai]
+        let dr = p1.r - p0.r
+        let dz = p1.z - p0.z
+        total_arc = total_arc + strata.math.sqrt_f64(dr * dr + dz * dz)
+        v_arr.push(total_arc)
+        ai = ai + 1u64
+    }
+    let inv_arc = if total_arc > 0.0000001 { 1.0 / total_arc } else { 1.0 }
+
     let b = std.bytes.Bytes.new()
-    b.push_str("# strata $name (smooth normals + Chaikin profile + PBR material)\n")
+    b.push_str("# strata $name (smooth normals + UVs + Chaikin profile + PBR material)\n")
     b.push_str("mtllib strata.mtl\n")
     b.push_str("o $name\n")
     b.push_str("usemtl $material\n")
     b.push_str("s 1\n")
 
-    // Vertex 1 / Normal 1: bottom outer center pole; Vertex 2 / Normal 2: inner floor/top pole.
-    b.push_str("v 0.0 0.0 $pole_bottom_z\n")
-    b.push_str("v 0.0 0.0 $pole_top_z\n")
+    // Vertex 1 / UV 1 / Normal 1: bottom outer pole; Vertex 2 / UV 2 / Normal 2: inner/top pole.
+    b.push_str("v 0.0 0.0 ${strata.math.round5(pole_bottom_z)}\n")
+    b.push_str("v 0.0 0.0 ${strata.math.round5(pole_top_z)}\n")
+    b.push_str("vt 0.5 0.0\n")
+    b.push_str("vt 0.5 1.0\n")
     b.push_str("vn 0.0 0.0 -1.0\n")
     b.push_str("vn 0.0 0.0 1.0\n")
 
     let dtheta = strata.math.TWO_PI / clamped.to_f64()
     let cd = strata.math.fast_cos(dtheta)
     let sd = strata.math.fast_sin(dtheta)
+    let inv_segs = 1.0 / clamped.to_f64()
     let cx = 1.0
     let sy = 0.0
     let s: u64 = 0u64
     while s < clamped {
+        let u = strata.math.round5(s.to_f64() * inv_segs)
         let p: u64 = 0u64
         while p < n_prof {
             let pt = profile[p]
             let nr = nr_arr[p]
             let nz = nz_arr[p]
-            b.push_str("v ${pt.r * cx} ${pt.r * sy} ${pt.z}\n")
-            b.push_str("vn ${nr * cx} ${nr * sy} $nz\n")
+            let vv = strata.math.round5(v_arr[p] * inv_arc)
+            b.push_str("v ${strata.math.round5(pt.r * cx)} ${strata.math.round5(pt.r * sy)} ${strata.math.round5(pt.z)}\n")
+            b.push_str("vt $u $vv\n")
+            b.push_str("vn ${strata.math.round5(nr * cx)} ${strata.math.round5(nr * sy)} ${strata.math.round5(nz)}\n")
             p = p + 1u64
         }
         let ncx = cx * cd - sy * sd
@@ -138,19 +160,19 @@ pub fn export_revolve_obj_smooth(name: str, material: str, raw_profile: Vec<stra
         let sj = if si + 1u64 < clamped { si + 1u64 } else { 0u64 }
         let base_i = 3u64 + si * n_prof
         let base_j = 3u64 + sj * n_prof
-        b.push_str("f 1//1 $base_j//$base_j $base_i//$base_i\n")
+        b.push_str("f 1/1/1 $base_j/$base_j/$base_j $base_i/$base_i/$base_i\n")
         let pi: u64 = 0u64
         while pi + 1u64 < n_prof {
             let v00 = base_i + pi
             let v10 = base_j + pi
             let v11 = base_j + pi + 1u64
             let v01 = base_i + pi + 1u64
-            b.push_str("f $v00//$v00 $v10//$v10 $v11//$v11 $v01//$v01\n")
+            b.push_str("f $v00/$v00/$v00 $v10/$v10/$v10 $v11/$v11/$v11 $v01/$v01/$v01\n")
             pi = pi + 1u64
         }
         let li = base_i + n_prof - 1u64
         let lj = base_j + n_prof - 1u64
-        b.push_str("f 2//2 $li//$li $lj//$lj\n")
+        b.push_str("f 2/2/2 $li/$li/$li $lj/$lj/$lj\n")
         si = si + 1u64
     }
     b.to_str() ?? ""
@@ -276,8 +298,8 @@ test "unified export emits smooth normals and PBR materials" {
     let mtl = export_materials_mtl()
     assert mtl.contains("newmtl glazed_porcelain") && mtl.contains("newmtl brushed_brass")
     let cup = export_cup_obj(48u64)
-    assert cup.contains("vn ") && cup.contains("usemtl glazed_porcelain")
-    assert cup.contains("f 1//1 ") && cup.contains("f 2//2 ")
+    assert cup.contains("vn ") && cup.contains("vt ") && cup.contains("usemtl glazed_porcelain")
+    assert cup.contains("f 1/1/1 ") && cup.contains("f 2/2/2 ")
     let vase = export_vase_obj(24u64)
     assert vase.contains("o strata_vase\n") && vase.contains("matte_terracotta")
     let pawn = export_pawn_obj(24u64)
